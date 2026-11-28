@@ -417,13 +417,18 @@
     <div class="ai-answer-footer panel-ui-footer"><button id="ai-answer-compare" type="button" data-ai-icon="compare" disabled>Сравнить</button><button id="ai-answer-apply" type="button" class="ai-primary" data-ai-icon="check" disabled>Заменить код</button><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
   </section>
   <section id="examples-dialog" class="work-panel guide-panel panel-ui" aria-labelledby="examples-title" hidden>
-    <div class="panel-heading"><h2 id="examples-title">Примеры</h2><button type="button" data-panel-help="example-guide" data-panel-icon="help" aria-label="Как использовать примеры" aria-expanded="false" aria-controls="example-guide"></button><button id="examples-close" type="button" data-panel-icon="close" aria-label="Закрыть примеры"></button></div>
+    <div class="panel-heading">
+      <h2 id="examples-title">Примеры</h2>
+      <button type="button" data-panel-help="example-guide" data-panel-icon="help" aria-label="Как использовать примеры" aria-expanded="false" aria-controls="example-guide"></button>
+      <button id="examples-close" type="button" data-panel-icon="close" aria-label="Закрыть примеры"></button>
+    </div>
     <div class="panel-ui-controls">
-    <div class="example-categories" role="tablist" aria-label="Раздел примеров">
-      <button class="example-category" type="button" role="tab" data-example-category="games" data-tab-icon="games" aria-label="Готовые игры" aria-selected="true"><span class="example-tab-full">Готовые игры</span><span class="example-tab-short" aria-hidden="true">Игры</span></button>
-      <button class="example-category" type="button" role="tab" data-example-category="media" data-tab-icon="media" aria-label="Мультимедиа" aria-selected="false"><span class="example-tab-full">Мультимедиа</span><span class="example-tab-short" aria-hidden="true">Медиа</span></button>
-      <button class="example-category" type="button" role="tab" data-example-category="fix" data-tab-icon="fix" aria-label="Исправление ошибок" aria-selected="false"><span class="example-tab-full">Исправление ошибок</span><span class="example-tab-short" aria-hidden="true">Ошибки</span></button>
-      <button class="example-category" type="button" role="tab" data-example-category="tests" data-tab-icon="tests" aria-label="Тесты" aria-selected="false"><span class="example-tab-full">Тесты</span><span class="example-tab-short" aria-hidden="true">Тесты</span></button>
+    <div class="example-categories" role="group" aria-label="Разделы и действия в примерах">
+      <button class="example-category" type="button" data-example-category="games" data-tab-icon="games" aria-label="Готовые игры" aria-pressed="true"><span class="example-tab-full">Готовые игры</span><span class="example-tab-short" aria-hidden="true">Игры</span></button>
+      <button class="example-category" type="button" data-example-category="media" data-tab-icon="media" aria-label="Мультимедиа" aria-pressed="false"><span class="example-tab-full">Мультимедиа</span><span class="example-tab-short" aria-hidden="true">Медиа</span></button>
+      <button id="library-demo-open" class="example-shortcut" type="button" data-tab-icon="compare" aria-label="Библиотеки" aria-expanded="false" aria-controls="library-demo"><span>Библиотеки</span></button>
+      <button class="example-category" type="button" data-example-category="fix" data-tab-icon="fix" aria-label="Исправление ошибок" aria-pressed="false"><span class="example-tab-full">Исправление ошибок</span><span class="example-tab-short" aria-hidden="true">Ошибки</span></button>
+      <button class="example-category" type="button" data-example-category="tests" data-tab-icon="tests" aria-label="Тесты" aria-pressed="false"><span class="example-tab-full">Тесты</span><span class="example-tab-short" aria-hidden="true">Тесты</span></button>
     </div>
     <p id="example-guide" class="panel-ui-help" hidden>Откройте копию примера, измените код и сохраните свою версию.</p>
     <div class="example-tools">
@@ -437,6 +442,13 @@
     <div class="panel-body">
     <div id="example-list" class="example-list"></div>
     </div>
+    <section id="library-demo" aria-label="Сравнение библиотек" tabindex="-1" hidden>
+      <div class="library-demo-actions">
+        <button id="library-demo-copy" type="button">Открыть копию в редакторе</button>
+        <button id="library-demo-close" type="button" data-panel-icon="close" aria-label="Закрыть предпросмотр"></button>
+      </div>
+      <div id="library-demo-stage"></div>
+    </section>
     <div class="panel-ui-footer"><span id="example-count" role="status" aria-live="polite"></span><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
   </section>
   <section id="copy-dialog" class="work-panel panel-ui tool-screen" aria-labelledby="copy-title" hidden>

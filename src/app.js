@@ -471,6 +471,58 @@ copyTextField.addEventListener('copy', event => {
   });
 });
 
+function loadExampleCopy(example) {
+  if (running) stopPreview();
+  selectGameStorage(`example:${example.id}`);
+  setAiProject(example.category === 'media' ? 'application' : 'game');
+  replaceOnNextPaste = false;
+  replaceCode(example.code, true);
+  inform(example.category === 'fix'
+    ? `Игра «${example.title}» открыта. Запустите её и попробуйте исправить ошибки.`
+    : example.category === 'tests' ? `Тест «${example.title}» открыт. Запустите его для проверки библиотек, FPS и касаний.`
+    : `Пример «${example.title}» открыт. Измените код и сохраните свою версию.`);
+}
+
+const libraryDemo = document.querySelector('#library-demo');
+const libraryDemoButton = document.querySelector('#library-demo-open');
+const libraryDemoStage = document.querySelector('#library-demo-stage');
+const libraryDemoExample = examples.find(example => example.id === 'performance-libraries');
+
+function closeLibraryDemo(restoreFocus = false) {
+  if (libraryDemo.hidden) return;
+  libraryDemo.hidden = true;
+  libraryDemoButton.setAttribute('aria-expanded', 'false');
+  libraryDemoStage.replaceChildren();
+  updateExampleCategoryButtons();
+  if (restoreFocus) libraryDemoButton.focus();
+}
+
+libraryDemoButton.addEventListener('click', async () => {
+  if (!libraryDemo.hidden) { closeLibraryDemo(true); return; }
+  const loading = document.createElement('p');
+  loading.setAttribute('role', 'status');
+  loading.textContent = 'Подготовка теста…';
+  libraryDemoStage.replaceChildren(loading);
+  libraryDemo.hidden = false;
+  libraryDemoButton.setAttribute('aria-expanded', 'true');
+  updateExampleCategoryButtons();
+  libraryDemo.focus();
+  try {
+    const prepared = await prepareGameHtml(libraryDemoExample.code);
+    if (!loading.isConnected) return;
+    const frame = makePreview(prepared.html, previewNetworkAllowed());
+    frame.title = libraryDemoExample.title;
+    loading.replaceWith(frame);
+  } catch {
+    loading.textContent = 'Не удалось подготовить тест. Закройте предпросмотр и попробуйте снова.';
+  }
+});
+document.querySelector('#library-demo-close').addEventListener('click', () => closeLibraryDemo(true));
+document.querySelector('#library-demo-copy').addEventListener('click', async () => {
+  if (!await confirmReplacement(libraryDemoExample.code)) return;
+  loadExampleCopy(libraryDemoExample);
+});
+
 function renderExamples() {
   exampleList.replaceChildren();
   const query = document.querySelector('#example-search').value.trim().toLocaleLowerCase('ru');
@@ -492,15 +544,7 @@ function renderExamples() {
     button.addEventListener('click', async () => {
       closeWorkspacePanels();
       if (!await confirmReplacement(example.code)) return;
-      if (running) stopPreview();
-      selectGameStorage(`example:${example.id}`);
-      setAiProject(example.category === 'media' ? 'application' : 'game');
-      replaceOnNextPaste = false;
-      replaceCode(example.code, true);
-      inform(example.category === 'fix'
-        ? `Игра «${example.title}» открыта. Запустите её и попробуйте исправить ошибки.`
-        : example.category === 'tests' ? `Тест «${example.title}» открыт. Запустите его для проверки библиотек, FPS и касаний.`
-        : `Пример «${example.title}» открыт. Измените код и сохраните свою версию.`);
+      loadExampleCopy(example);
     });
     const actions = document.createElement('div');
     actions.className = 'example-actions';
@@ -531,12 +575,17 @@ function renderExamples() {
   updateExampleLessonControls();
 }
 
+function updateExampleCategoryButtons() {
+  for (const tab of document.querySelectorAll('.example-category')) {
+    tab.setAttribute('aria-pressed', String(libraryDemo.hidden && tab.dataset.exampleCategory === selectedExampleCategory));
+  }
+}
+
 function setExampleCategory(category) {
   if (!['games', 'media', 'fix', 'tests'].includes(category)) return;
   selectedExampleCategory = category;
-  for (const tab of document.querySelectorAll('.example-category')) {
-    tab.setAttribute('aria-selected', String(tab.dataset.exampleCategory === category));
-  }
+  if (libraryDemo.hidden) updateExampleCategoryButtons();
+  else closeLibraryDemo();
   document.querySelector('#example-platform-tabs').hidden = category !== 'games';
   document.querySelector('#example-guide').textContent = category === 'fix'
     ? 'Это исходные игры ИИ с ошибками. Откройте копию, запустите и попробуйте исправить её. При первом запуске загрузите Three.js; сохранённая копия работает без интернета игры.'
@@ -1191,6 +1240,7 @@ document.querySelector('#draft-continue').addEventListener('click', async () => 
 
 function chooseDialog(dialog) {
   return new Promise(resolve => {
+    dialog.returnValue = '';
     dialog.addEventListener('close', () => resolve(dialog.returnValue || 'cancel'), { once: true });
     dialog.showModal();
   });

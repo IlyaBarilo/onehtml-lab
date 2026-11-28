@@ -60,6 +60,7 @@ function closeWorkspacePanel(restoreFocus = true) {
   const entry = workspacePanels.pop();
   if (!entry) return;
   entry.panel.hidden = true;
+  if (entry.panel === examplesDialog) closeLibraryDemo();
   if (entry.panel === activityPanel) releaseMediaPreviews();
   if (entry.panel.id === 'media-panel') { releasePromptMediaPreviews(); closeImageEdit(); }
   if (entry.panel === saveDialog) saveFileList.replaceChildren();
@@ -146,7 +147,8 @@ function initWorkspaceUI() {
   document.querySelector('#save-close').addEventListener('click', () => closeWorkspacePanel());
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || clearDialog.open || replaceDialog.open) return;
-    if (workspacePanels.length) closeWorkspacePanel();
+    if (currentPanel() === examplesDialog && !libraryDemo.hidden) closeLibraryDemo(true);
+    else if (workspacePanels.length) closeWorkspacePanel();
     else if (previewExpanded) setPreviewExpanded(false);
     else if (historyOpen) closeHistory();
     else if (comparisonOpen) closeComparison();

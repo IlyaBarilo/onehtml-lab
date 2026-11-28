@@ -239,7 +239,7 @@ h2 { margin: 0 0 22px; font-size: 20px; font-weight: 600; letter-spacing: -.4px;
 .guide-panel h3 { margin: 24px 0 10px; font-size: 17px; }
 .platform-tabs { display: flex; gap: 6px; margin: 14px 0; }
 .platform-tab, .example-category { min-height: 44px; padding: 9px 15px; border: 1px solid #c9d9ee; border-radius: 7px; background: #f4f8fd; color: #526b8c; font-weight: 600; }
-.platform-tab[aria-selected="true"], .example-category[aria-selected="true"] { background: #dceaff; border-color: #9dbfea; color: #2059bf; }
+.platform-tab[aria-selected="true"], .example-category[aria-pressed="true"] { background: #dceaff; border-color: #9dbfea; color: #2059bf; }
 .service-list { padding: 0; margin: 0; list-style: none; }
 .service-list li { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid #e0e8f4; font-size: 13px; }
 .service-list li:last-child { border-bottom: 0; }

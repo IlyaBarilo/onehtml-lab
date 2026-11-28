@@ -3,6 +3,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {chromium,webkit} from 'playwright';
+import {expect} from 'playwright/test';
 import {useNativeEditor} from './native-editor.mjs';
 
 const root=new URL('../',import.meta.url);
@@ -30,9 +31,17 @@ for(const [name,engine] of engines){
    assert(value.footer<=value.bottom+1&&value.right-value.theme<=16,JSON.stringify(value));assert(value.bodyHeight>100,JSON.stringify(value));
   }
   await page.locator('#examples-open').click();
-  const tabs=await page.locator('.example-category').evaluateAll(nodes=>nodes.map(node=>{const rect=node.getBoundingClientRect();return {left:rect.left,right:rect.right,top:rect.top,height:rect.height,icon:!!node.querySelector('svg')};}));
-  assert(tabs.every(tab=>tab.icon&&tab.left>=0&&tab.right<=width&&tab.height>=44),JSON.stringify(tabs));
+  const tabs = await page.locator('.example-categories > button').evaluateAll(buttons => buttons.map(button => {
+    const box = button.getBoundingClientRect();
+    const label = [...button.querySelectorAll('span')].find(span => span.checkVisibility());
+    const text = label.getBoundingClientRect();
+    return {name:button.getAttribute('aria-label'), left:box.left, right:box.right,
+      top:box.top, height:box.height, width:box.width, icon:!!button.querySelector('svg'),
+      labelFits:text.left >= box.left && text.right <= box.right};
+  }));
+  assert(tabs.every(tab=>tab.icon&&tab.left>=0&&tab.right<=width&&tab.height>=44&&tab.width>=44&&tab.labelFits),JSON.stringify(tabs));
   assert(tabs.every(tab=>Math.abs(tab.top-tabs[0].top)<1),'All sections fit one row');
+  assert.deepEqual(tabs.map(tab => tab.name), ['Готовые игры', 'Мультимедиа', 'Библиотеки', 'Исправление ошибок', 'Тесты']);
   const device=page.locator('#example-platform-tabs');
   await device.getByRole('tab',{name:'Компьютер',exact:true}).click();
   assert.equal(await device.getByRole('tab',{name:'Компьютер',exact:true}).getAttribute('aria-selected'),'true');
@@ -48,6 +57,8 @@ for(const [name,engine] of engines){
   await geometry('#examples-dialog');
   for(const dark of [false,true]){
    if(dark)await page.locator('#examples-dialog [data-panel-theme]').click();
+   const shortcut = page.locator('#examples-dialog').getByRole('button', {name:'Библиотеки', exact:true});
+   await expect(shortcut).toHaveCSS('border-top-style', 'solid');
    await page.screenshot({path:join(output,`${name}-${width}-examples-${dark?'dark':'light'}.png`)});
    const colors=await card.evaluate(el=>({text:getComputedStyle(el.querySelector('strong')).color,bg:getComputedStyle(document.querySelector('#examples-dialog')).backgroundColor}));
    assert.notEqual(colors.text,colors.bg);
@@ -66,6 +77,57 @@ for(const [name,engine] of engines){
   const download=page.waitForEvent('download');await page.locator('[data-example-id="glb-model"]').getByRole('button',{name:'Скачать GLB'}).click();assert.equal((await download).suggestedFilename(),'satellite.glb');
   await page.locator('[data-panel-help="example-guide"]').click();assert(await page.locator('#example-guide').isVisible());
   await page.locator('#examples-close').click();
+  await page.locator('#code').fill(source);
+  await page.locator('#network-toggle').click();
+  const examplesPanel = page.locator('#examples-dialog');
+  const demo = examplesPanel.getByRole('region', {name:'Сравнение библиотек'});
+  const demoButton = examplesPanel.getByRole('button', {name:'Библиотеки', exact:true});
+  const openDemo = async () => {
+    await demoButton.press('Enter');
+    await expect(demoButton).toHaveAttribute('aria-expanded', 'true');
+    await expect(examplesPanel.locator('#example-list')).toBeHidden();
+    const scene = demo.frameLocator('iframe');
+    await scene.locator('#scenario').selectOption('compare');
+    assert.equal(await scene.locator('#scenario').inputValue(), 'compare');
+    assert.equal(await page.locator('#code').inputValue(), source);
+  };
+  await page.locator('#examples-open').click();
+  await openDemo();
+  if (name === 'chromium' && width <= 390) {
+    const modes = demo.frameLocator('iframe').locator('.modes');
+    const box = await modes.boundingBox();
+    const touch = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const start = box.x + box.width * .86;
+    const distance = box.width * .72;
+    await touch.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:start,y}]});
+    for (let step = 1; step <= 8; step++) {
+      await touch.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:start - distance * step / 8,y}]});
+    }
+    await touch.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+    await expect.poll(() => modes.evaluate(row => row.scrollLeft)).toBeGreaterThan(distance / 2);
+    await touch.detach();
+  }
+  await demo.getByRole('button', {name:'Открыть копию в редакторе'}).click();
+  await page.locator('#replace-dialog button[value=cancel]').click();
+  assert(await demo.isVisible());
+  await demo.getByRole('button', {name:'Закрыть предпросмотр'}).click();
+  await page.locator('#library-demo-stage iframe').waitFor({state:'detached'});
+  await expect(examplesPanel.locator('#example-list')).toBeVisible();
+  await expect(demoButton).toBeFocused();
+  assert.equal(await page.locator('#code').inputValue(), source);
+  await openDemo();
+  await examplesPanel.getByRole('button', {name:'Готовые игры', exact:true}).click();
+  await expect(demo).toBeHidden();
+  await expect(examplesPanel.locator('[data-example-id="catch-circle"]')).toBeVisible();
+  await openDemo();
+  await demo.getByRole('button', {name:'Открыть копию в редакторе'}).click();
+  await page.locator('#replace-dialog button[value=replace]').click();
+  await demo.waitFor({state:'hidden'});
+  await expect(examplesPanel).toBeHidden();
+  const original = await readFile(new URL('src/examples/performance-libraries.html', root), 'utf8');
+  assert.equal(await page.locator('#code').inputValue(), original.replace(/\r\n/g, '\n'));
+  await page.locator('#network-toggle').click();
   await page.locator('#code').fill(source);
   await page.locator('#library-extract-open').click();
   await page.waitForFunction(()=>!document.querySelector('#library-extraction-summary').textContent.includes('Проверяю'));

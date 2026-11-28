@@ -84,9 +84,9 @@ function initPanelUI() {
     button.prepend(panelIcon(button.dataset.tabIcon));
     button.title = button.getAttribute('aria-label');
   }
-  for (const group of document.querySelectorAll('#examples-dialog [role=tablist], #diagnostic-tabs')) group.addEventListener('keydown', event => {
+  for (const group of document.querySelectorAll('#examples-dialog [role=tablist], .example-categories, #diagnostic-tabs')) group.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const tabs = [...group.querySelectorAll('[role=tab], [data-diagnostic-tab]')];
+    const tabs = [...group.querySelectorAll('[role=tab], [data-example-category], [data-diagnostic-tab]')];
     const index = tabs.indexOf(event.target);
     if (index < 0) return;
     event.preventDefault();

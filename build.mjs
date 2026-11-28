@@ -44,7 +44,7 @@ const exampleFiles = [
   { id: 'snake3d-rewrite', category: 'fix', platform: 'mobile', title: 'Змейка 3D: после правки', description: 'Следующий ответ ИИ: игра переписана, камера смотрит сквозь голову.' }
 ];
 const examples = await Promise.all(exampleFiles.map(async entry => {
-  let code = await readFile(join(root, 'src/examples', entry.id + '.html'), 'utf8');
+  let code = (await readFile(join(root, 'src/examples', entry.id + '.html'), 'utf8')).replace(/\r\n/g, '\n');
   if (['glb-model', 'model-exhibit'].includes(entry.id)) code = code.replace('data-model-src="satellite.glb"', `data-model-src="data:model/gltf-binary;base64,${(await readFile(join(root,'src/examples/satellite.glb'))).toString('base64')}"`);
   return { ...entry, code };
 }));
