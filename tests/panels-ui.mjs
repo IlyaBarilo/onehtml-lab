@@ -31,17 +31,27 @@ for(const [name,engine] of engines){
    assert(value.footer<=value.bottom+1&&value.right-value.theme<=16,JSON.stringify(value));assert(value.bodyHeight>100,JSON.stringify(value));
   }
   await page.locator('#examples-open').click();
-  const tabs = await page.locator('.example-categories > button').evaluateAll(buttons => buttons.map(button => {
-    const box = button.getBoundingClientRect();
-    const label = [...button.querySelectorAll('span')].find(span => span.checkVisibility());
-    const text = label.getBoundingClientRect();
-    return {name:button.getAttribute('aria-label'), left:box.left, right:box.right,
-      top:box.top, height:box.height, width:box.width, icon:!!button.querySelector('svg'),
-      labelFits:text.left >= box.left && text.right <= box.right};
-  }));
-  assert(tabs.every(tab=>tab.icon&&tab.left>=0&&tab.right<=width&&tab.height>=44&&tab.width>=44&&tab.labelFits),JSON.stringify(tabs));
-  assert(tabs.every(tab=>Math.abs(tab.top-tabs[0].top)<1),'All sections fit one row');
-  assert.deepEqual(tabs.map(tab => tab.name), ['Готовые игры', 'Мультимедиа', 'Библиотеки', 'Исправление ошибок', 'Тесты']);
+  const exampleCategories = page.locator('.example-categories');
+  for (const font of width === 320 ? ['', 'DejaVu Sans, Verdana, sans-serif'] : ['']) {
+    const tabs = await exampleCategories.evaluate((row, font) => {
+      const originalFont = row.style.fontFamily;
+      row.style.fontFamily = font;
+      const layout = Array.from(row.querySelectorAll('button'), button => {
+        const box = button.getBoundingClientRect();
+        const label = [...button.querySelectorAll('span')].find(span => span.checkVisibility());
+        const text = label.getBoundingClientRect();
+        return {name:button.getAttribute('aria-label'), left:box.left, right:box.right,
+          top:box.top, height:box.height, width:box.width, icon:!!button.querySelector('svg'),
+          labelFits:text.left >= box.left && text.right <= box.right};
+      });
+      row.style.fontFamily = originalFont;
+      return layout;
+    }, font);
+    assert(tabs.every(tab=>tab.icon&&tab.left>=0&&tab.right<=width&&tab.height>=44&&tab.width>=44&&tab.labelFits),
+      JSON.stringify({width, font:font || 'system-ui', tabs}));
+    assert(tabs.every(tab=>Math.abs(tab.top-tabs[0].top)<1),'All sections fit one row');
+    assert.deepEqual(tabs.map(tab => tab.name), ['Готовые игры', 'Мультимедиа', 'Библиотеки', 'Исправление ошибок', 'Тесты']);
+  }
   const device=page.locator('#example-platform-tabs');
   await device.getByRole('tab',{name:'Компьютер',exact:true}).click();
   assert.equal(await device.getByRole('tab',{name:'Компьютер',exact:true}).getAttribute('aria-selected'),'true');

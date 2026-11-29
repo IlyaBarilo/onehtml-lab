@@ -123,8 +123,8 @@
   .panel-ui .example-task-source { grid-column:1/-1; margin-top:0 !important; }
 }
 @media (max-width:900px) {
-  .panel-ui .example-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(max-content,1.2fr) repeat(2,minmax(0,1fr)); gap:2px; padding:3px; }
-  .panel-ui button:is(.example-category,.example-shortcut) { flex-direction:column; gap:3px; min-height:58px; font-size:14px; padding:5px 2px; }
+  .panel-ui .example-categories { display:grid; grid-template-columns:repeat(5,minmax(max-content,1fr)); gap:2px; padding:3px; overflow-x:auto; }
+  .panel-ui button:is(.example-category,.example-shortcut) { flex-direction:column; gap:3px; min-width:44px; min-height:58px; font-size:14px; padding:5px 2px; }
   .panel-ui .example-tab-full { display:none; }
   .panel-ui .example-tab-short { display:block; }
 }
