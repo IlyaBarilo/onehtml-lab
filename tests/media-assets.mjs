@@ -144,10 +144,15 @@ try {
      await page.locator('#save-media').uncheck();await page.locator('#confirm-save').waitFor({state:'visible'});
      await page.waitForFunction(()=>!document.querySelector('#confirm-save').disabled);
      assert.equal(Number((await page.locator('#save-result-size').innerText()).replace(/\D/g,'')),Buffer.byteLength(attached));
+     assert.match(await page.textContent('#save-dependency-list'),/Локальные пути.*images\/photo\.png/);
+     assert(!/Внутри HTML/.test(await page.textContent('#save-dependency-list')));
      let download=page.waitForEvent('download');await page.locator('#confirm-save').click();let file=await download;
      const exactPath=join(scratch,`${name}-${width}-${editor}-exact.html`);await file.saveAs(exactPath);assert.equal(await readFile(exactPath,'utf8'),attached);
      await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#confirm-save').disabled);
      const estimate=Number((await page.locator('#save-result-size').innerText()).replace(/\D/g,''));
+     const list=await page.textContent('#save-dependency-list');
+     assert.match(list,/Внутри HTML/);assert.match(list,/photo\.png/);assert.match(list,/voice\.wav/);
+     assert(!/Локальные пути|data:/.test(list));
      download=page.waitForEvent('download');await page.locator('#confirm-save').click();file=await download;
      const exported=join(scratch,`${name}-${width}-${editor}-export.html`);await file.saveAs(exported);
      const html=await readFile(exported,'utf8');assert.match(html,/data:image\/png/);assert.match(html,/data:audio\/wav/);assert(!html.includes('onehtml-media:1:'));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 const source = (await Promise.all(['library-bundle.js','sandbox.js','readiness.js'].map(name => readFile(new URL('../src/'+name,import.meta.url),'utf8')))).join('\n');
-const { inspectResources, createFrameClock } = runInNewContext(source + '\n({inspectResources,createFrameClock})', { TextEncoder, URL });
+const { inspectResources, saveResourceReport, createFrameClock } = runInNewContext(source + '\n({inspectResources,saveResourceReport,createFrameClock})', { TextEncoder, URL });
 const html = `<!-- <img src="https://ignored.test/comment"> -->
 <script>const text='<img src="https://ignored.test/js">';fetch('https://dynamic.test/data');</script>
 <textarea><img src="https://ignored.test/text"></textarea>
@@ -21,6 +21,19 @@ assert.equal(scan.rows.find(row=>row.state==='Копия доступна для
 assert.equal(scan.rows.find(row=>row.path==='font.woff2').kind,'Шрифт');
 const limited = inspectResources(Array.from({length:220},(_,i)=>`<img src="${i}.png">`).join(''));
 assert.equal(limited.rows.length,200); assert(limited.overflow);
+const report = saveResourceReport({ html: html + `<script src="./other%20lib.js"></script>
+  <script data-onehtml-library="three@0.128.0"></script><img src="data:image/png;base64,AAAA">
+  <image href="//site.test/photo.png"/><model-viewer src="scene.glb"></model-viewer>
+  <audio src="blob:temp"></audio><div data-model-src="data:model/gltf-binary;base64,AA=="></div>`,
+  files: [{name:'game.html'}, {name:'other lib.js'}], missingMedia:['voice.wav'] });
+assert.deepEqual([...report.external], ['https://assets.test/b.png','https://assets.test/img?a=1&b=2','//site.test/photo.png']);
+assert.deepEqual([...report.adjacent], ['other lib.js']);
+assert(report.local.includes('scene.glb') && report.local.includes('./libs/three.js'));
+assert(!report.local.some(path => /other%20|blob:|data:/.test(path)));
+assert.equal(report.insideCount,4);
+assert.match(report.inside.join(' '),/Three\.js r128.*Изображение × 2.*Модель/);
+assert.match(report.warnings.join(' '),/blob:.*voice\.wav/);
+assert(saveResourceReport({ html: limited.rows.map(row => `<img src="${row.path}">`).join('') + '<img src="extra.png">' }).warnings.length);
 const clock = createFrameClock();
 clock.frame(0);clock.frame(1000);assert.equal(clock.snapshot().frames,0,'Off by default');
 clock.active(true);clock.frame(1000);clock.frame(1016);clock.frame(1032);clock.frame(1132);clock.frame(1283);

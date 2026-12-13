@@ -13,6 +13,13 @@ const server = createServer((request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 
 const engine = process.argv.includes('--webkit') ? 'webkit' : 'chromium';
+async function pasteEvent(field, value) {
+  return field.evaluate((el, text) => {
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', text);
+    return el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+  }, value);
+}
 const browser = await (engine === 'webkit' ? webkit : chromium).launch();
 try {
   for (const url of [pathToFileURL(appPath).href, `http://127.0.0.1:${server.address().port}/`]) {
@@ -84,6 +91,42 @@ try {
       await page.locator('#expert-toggle').click();
       await page.locator('#expert-tools').waitFor({ state: 'visible' });
       assert.equal(await code.inputValue(), '<h1>Изменено в простом</h1>');
+      const original = await code.inputValue();
+      const fragment = '<b>Тест</b>';
+      const candidate = '<html><script>window.pasteExecuted=true</script></html>';
+      const answer = ['Ответ', '```html', candidate, '```', 'Ещё вариант', '~~~', fragment, '~~~'].join('\n');
+      const review = page.locator('#paste-review'), choice = page.locator('#paste-review-choice');
+      await page.evaluate(value => window.__pasteCode = value, answer);
+      await page.locator('#paste').click();
+      await review.waitFor();
+      assert(await page.isDisabled('#paste-review-confirm'));
+      await choice.selectOption('0');
+      assert.equal(await page.inputValue('#paste-review-source'),candidate);
+      assert.equal(await code.inputValue(),original);
+      assert(!await page.evaluate(() => window.pasteExecuted));
+      assert(await review.evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.locator('#paste-review-confirm').click();
+      await page.locator('#replace-dialog button[value="cancel"]').click();
+      assert.equal(await code.inputValue(),original);
+      await code.focus();
+      await code.evaluate(el => el.setSelectionRange(4, el.value.length-5));
+      assert.equal(await pasteEvent(code,answer),false);
+      await choice.selectOption('1');
+      assert.equal(await page.inputValue('#paste-review-source'),fragment);
+      await page.locator('#paste-review-confirm').click();
+      await page.waitForFunction(() => document.querySelector('#code').value === '<h1><b>Тест</b></h1>');
+      await code.evaluate(el => el.dispatchEvent(new InputEvent('beforeinput', { bubbles:true, cancelable:true, inputType:'historyUndo' })));
+      assert.equal(await code.inputValue(),original);
+      await page.locator('#expert-toggle').click();
+      await page.locator('#paste').click();
+      await choice.selectOption('raw');
+      assert.equal(await page.inputValue('#paste-review-source'),answer);
+      await page.locator('#paste-review-confirm').click();
+      await page.waitForFunction(value => document.querySelector('#code').value === value,answer);
+      await page.evaluate(() => window.__pasteCode = '<html><pre>\n```html\n<p>Пример</p>\n```\n</pre></html>');
+      await page.locator('#paste').click();
+      await page.waitForFunction(() => document.querySelector('#code').value === window.__pasteCode);
+      assert(await review.isHidden());
       console.log(`${engine} ${new URL(url).protocol} shared draft and expert-only controls passed.`);
     } finally {
       await context.close();
@@ -131,11 +174,7 @@ try {
       const paste = async value => {
         await manual.locator('#paste').click();
         await manual.locator('#activity-summary').getByText(/Буфер недоступен/).waitFor();
-        await content.evaluate((el, text) => {
-          const transfer = new DataTransfer();
-          transfer.setData('text/plain', text);
-          el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
-        }, value);
+        await pasteEvent(content,value);
       };
       await paste('  ');
       assert.equal(await manual.inputValue('#code'), 'Исходник');
@@ -147,6 +186,20 @@ try {
       await manual.getByRole('button', { name: 'Вернуть версию' }).click();
       await manual.locator('#replace-dialog button[value="replace"]').click();
       await manual.waitForFunction(() => document.querySelector('#code').value === 'Исходник');
+      await manual.locator('#expert-toggle').click();
+      await paste('Ответ\r\n~~~html\r\n<p>Новый</p>');
+      await manual.locator('#paste-review').waitFor();
+      assert.match(await manual.innerText('#paste-review-warning'), /не закрыт/);
+      await manual.locator('#paste-review button[value=cancel]').click();
+      assert.equal(await manual.inputValue('#code'),'Исходник');
+      await paste('Ответ\n~~~html\n<p>Новый</p>\n~~~\nПояснение');
+      await manual.locator('#paste-review-confirm').click();
+      await manual.waitForFunction(() => document.querySelector('#code').value === '<p>Новый</p>');
+      await content.focus();
+      await manual.keyboard.press('Control+End');
+      await pasteEvent(content, '```html\n<hr>\n```');
+      await manual.locator('#paste-review-confirm').click();
+      await manual.waitForFunction(() => document.querySelector('#code').value === '<p>Новый</p><hr>');
       console.log(`${engine} ${new URL(url).protocol} CodeMirror manual paste and persistent draft warning passed.`);
     } finally {
       await manual.close();

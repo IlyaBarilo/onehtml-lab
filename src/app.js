@@ -526,6 +526,37 @@ document.querySelector('#library-demo-copy').addEventListener('click', async () 
   loadExampleCopy(libraryDemoExample);
 });
 
+// Read the catalogue index only. Opening a card must never fetch a dependency
+// or load the contents of a cached game engine.
+const exampleRequirements = new Map();
+const offlineModes = {
+  'generative-art': 'Canvas', 'pixi-poster': 'Canvas', 'music-lab': 'Web Audio',
+  'performance-libraries': 'встроенные технологии'
+};
+
+function refreshExampleReadiness() {
+  for (const card of exampleList.querySelectorAll('.example-card')) {
+    const id = card.dataset.exampleId;
+    if (!exampleRequirements.has(id)) {
+      const { code } = examples.find(item => item.id === id);
+      const refs = [...libraryMatches(code), ...scanModules(code).references];
+      exampleRequirements.set(id, [...new Map(refs.map(ref => [ref.key, ref])).values()]);
+    }
+    const refs = exampleRequirements.get(id);
+    const missing = refs.filter(ref => {
+      const copy = cachedLibrary(ref);
+      return !copy || copy.cacheError || copy.invalid;
+    });
+    const status = card.querySelector('.example-offline');
+    status.dataset.state = !missing.length ? 'ready' : offlineModes[id] ? 'partial' : 'required';
+    const names = missing.map(ref => ref.format === 'module' ? ref.title : ref.title.split(' · ')[0]);
+    const needs = [...new Set(names)].join(', ');
+    status.textContent = !refs.length ? 'Без сети' : !missing.length ? 'Без сети · библиотеки в кэше'
+      : offlineModes[id] ? `Без сети · ${offlineModes[id]}` : `Для работы без сети подготовьте ${needs}`;
+    status.title = missing.length ? `Для всех возможностей подготовьте ${needs}` : status.textContent;
+  }
+}
+
 function renderExamples() {
   exampleList.replaceChildren();
   const query = document.querySelector('#example-search').value.trim().toLocaleLowerCase('ru');
@@ -564,11 +595,14 @@ function renderExamples() {
       actions.append(modelButton);
     }
     const content = document.createElement('div'); content.className = 'example-details';
-    content.append(title, description);
+    const offline = document.createElement('small');
+    offline.className = 'example-offline';
+    content.append(title, description, offline);
     card.append(content, actions);
     appendExampleLesson(card, actions, example);
     exampleList.append(card);
   }
+  if (visible.length) refreshExampleReadiness();
   document.querySelector('#example-count').textContent = `Показано: ${formatUIInteger(visible.length)}`;
   if (!visible.length) {
     const empty = document.createElement('p'); empty.className = 'panel-ui-empty';
@@ -593,7 +627,7 @@ function setExampleCategory(category) {
   document.querySelector('#example-guide').textContent = category === 'fix'
     ? 'Это исходные игры ИИ с ошибками. Откройте копию, запустите и попробуйте исправить её. При первом запуске загрузите Three.js; сохранённая копия работает без интернета игры.'
     : category === 'tests' ? 'Тест работы библиотек на телефоне и компьютере: FPS, касания и нагрузка. При первом запуске можно скачать библиотеки и проверить их встраивание при сохранении.'
-    : category === 'media' ? 'Мультимедийные приложения для телефона и компьютера. Откройте копию или раскройте задание. Для 3D-витрины нужна Three.js; её можно встроить при сохранении.'
+    : category === 'media' ? 'Откройте копию или раскройте задание. На карточках указано, что работает без сети. Если нужна библиотека, загрузите её заранее и выберите встраивание при сохранении.'
     : 'Откройте копию примера, измените код и сохраните свою версию.';
   renderExamples();
 }
@@ -618,7 +652,11 @@ for (const tab of document.querySelectorAll('.example-category')) {
 initPanelUI();
 renderExamples();
 aiButton.addEventListener('click', () => openAiPrompts());
-examplesButton.addEventListener('click', () => { if (expertMode && !modeBusy) showWorkspacePanel(examplesDialog); });
+examplesButton.addEventListener('click', () => {
+  if (!expertMode || modeBusy) return;
+  refreshExampleReadiness();
+  showWorkspacePanel(examplesDialog);
+});
 document.querySelector('#ai-close').addEventListener('click', () => closeWorkspacePanel());
 document.querySelector('#examples-close').addEventListener('click', () => closeWorkspacePanel());
 document.querySelector('#copy-close').addEventListener('click', () => closeWorkspacePanel());
@@ -1473,12 +1511,74 @@ codeField.addEventListener('input', event => {
   if (event?.inputType === 'insertFromPaste') promptMediaNotice();
   if (pasted) requestSmartFold();
 });
-// Native paste is intentionally left to the textarea and the browser. It
-// respects the selection/caret unless the Paste button requested replacement.
+function pasteHtmlBlocks(text) {
+  if (!/^[ \t]{0,3}(?:`{3,}|~{3,})/m.test(text) || /^\s*<(?:!doctype\b|[a-z][\w:-]*\b)/i.test(text)) return [];
+  return aiResponsePlan(text).blocks.filter(block => block.code.trim());
+}
+
+async function reviewPaste(text, blocks, replace, confirmed = false) {
+  const before = codeField.value, context = currentDraftContext(), selection = editSelection();
+  const dialog = document.querySelector('#paste-review');
+  const choice = document.querySelector('#paste-review-choice');
+  const source = document.querySelector('#paste-review-source');
+  const confirm = document.querySelector('#paste-review-confirm');
+  document.querySelector('#paste-review-note').textContent = replace ? 'Вставка заменит весь код в редакторе.'
+    : selection.start === selection.end ? 'Вставка в позиции курсора.' : 'Вставка заменит выделенный текст.';
+  choice.replaceChildren();
+  if (blocks.length > 1) choice.add(new Option('Выберите блок HTML', ''));
+  blocks.forEach(({ code }, i) => choice.add(new Option(`HTML${blocks.length > 1 ? ' ' + (i + 1) : ''} · ${formatUIInteger(symbolCount(code))} симв.`, String(i))));
+  choice.add(new Option('Весь ответ с Markdown', 'raw'));
+  function previewChoice() {
+    const raw = choice.value === 'raw', block = blocks[choice.value];
+    source.value = raw ? text : block?.code || '';
+    source.scrollTop = source.scrollLeft = 0;
+    confirm.disabled = !source.value;
+    confirm.textContent = raw ? 'Вставить всё' : 'Вставить HTML';
+    const notes = block ? aiResponseWarnings(block.code) : [];
+    if (block && !block.completeFence) notes.unshift('Блок Markdown не закрыт. Ответ мог оборваться.');
+    document.querySelector('#paste-review-warning').textContent = notes.join(' ');
+  }
+  choice.onchange = previewChoice;
+  previewChoice();
+  const action = await chooseDialog(dialog);
+  const code = source.value;
+  choice.onchange = null;
+  source.value = '';
+  if (action !== 'paste' || !code) return;
+  if (replace && !confirmed && !await confirmReplacement(code)) return;
+  if (codeField.value !== before || !sameDraftContext(context) || codeField.disabled || (!replace && codeField.readOnly)) {
+    inform('Код или режим изменился. Повторите вставку.');
+    return;
+  }
+  if (replace) {
+    replaceCode(code, true, true);
+    inform('Код вставлен. Можно запускать.');
+  } else {
+    const next = before.slice(0, selection.start) + code + before.slice(selection.end);
+    const caret = selection.start + code.length;
+    codeField.focus();
+    if (next === before) { codeField.setSelectionRange(caret, caret); return; }
+    pendingNativePaste = before;
+    changeCodeFromEditor(next, { start: caret, end: caret });
+  }
+  promptMediaNotice();
+}
+
+// Keep ordinary native paste, including selection handling, in the editor.
 function handleCodePaste(event) {
-  const text = replaceOnNextPaste ? event.clipboardData?.getData('text/plain') : undefined;
+  const replace = replaceOnNextPaste;
   replaceOnNextPaste = false;
-  if (typeof text !== 'string') {
+  const text = event.clipboardData?.getData('text/plain');
+  if (typeof text === 'string' && !codeField.disabled && (replace || !codeField.readOnly)) {
+    const blocks = pasteHtmlBlocks(text);
+    if (blocks.length) {
+      event.preventDefault();
+      inform();
+      void reviewPaste(text, blocks, replace, true);
+      return true;
+    }
+  }
+  if (!replace || typeof text !== 'string') {
     pendingNativePaste = codeField.value;
     setTimeout(() => { pendingNativePaste = null; }, 0);
     return false;
@@ -1511,6 +1611,13 @@ pasteButton.addEventListener('click', async () => {
     }
     if (!text.trim()) {
       inform('В буфере обмена нет текста. Сначала скопируйте HTML-код.');
+      return;
+    }
+    const blocks = pasteHtmlBlocks(text);
+    if (blocks.length) {
+      inform();
+      replaceOnNextPaste = false;
+      await reviewPaste(text, blocks, true);
       return;
     }
     if (!await confirmReplacement(text)) {
@@ -1761,7 +1868,7 @@ function updateSaveLibrariesDescription() {
     saveLibrariesHint.textContent = `С библиотеками размер увеличится примерно на ${size} КБ; редактировать файл будет сложнее.`
       + (missing ? ' Остальные библиотеки останутся по внешним ссылкам.' : '');
   } else {
-    saveLibrariesHint.textContent = available ? 'Сохранится код из поля как есть, без изменений.'
+    saveLibrariesHint.textContent = available ? 'Подключения библиотек останутся как в исходном коде.'
       : missing ? 'Библиотек ещё нет в редакторе. Запустите игру, чтобы скачать их или выбрать локальные файлы.'
         : 'В этом коде нет библиотек для встраивания.';
   }
@@ -1770,10 +1877,11 @@ function updateSaveLibrariesDescription() {
 saveLibrariesField.addEventListener('change', () => { updateSaveLibrariesDescription(); void updateSaveMediaDescription(); });
 saveLibrariesMode.addEventListener('change', () => { updateSaveLibrariesDescription(); void updateSaveMediaDescription(); });
 let saveMediaRevision = 0;
-let savePreparedShare = null;
+let savePreparedExport = null;
 async function updateSaveMediaDescription() {
   const revision = ++saveMediaRevision;
-  savePreparedShare = null;
+  savePreparedExport = null;
+  document.querySelector('#save-dependencies').hidden = true;
   const send = document.querySelector('#save-send'); send.disabled = true;
   const sendStatus = document.querySelector('#save-send-status'); sendStatus.textContent = '';
   const field = document.querySelector('#save-media'), hint = document.querySelector('#save-media-hint');
@@ -1791,16 +1899,20 @@ async function updateSaveMediaDescription() {
   try {
     const libraries = !saveLibrariesField.disabled && saveLibrariesField.checked;
     const media = !field.disabled && field.checked;
-    const prepared = libraries && saveLibrariesMode.value === 'files'
-      ? await prepareApplicationFiles(code, filenameField.value, media) : await prepareApplicationHtml(code, libraries, media);
-    if (revision !== saveMediaRevision || code !== codeField.value || currentPanel() !== saveDialog) return;
+    const name = filenameField.value;
+    const separate = libraries && saveLibrariesMode.value === 'files';
+    const prepared = separate ? await prepareApplicationFiles(code, name, media) : await prepareApplicationHtml(code, libraries, media);
+    if (revision !== saveMediaRevision || code !== codeField.value || name !== filenameField.value || currentPanel() !== saveDialog) return;
     const bytes = new Blob([prepared.html]).size;
     const total = prepared.files?.reduce((sum, file) => sum + new Blob([file.content]).size, 0) || bytes;
     const warning = resourceSizeWarning(total, 'document');
     result.textContent = `Размер HTML: ${diagnosticSize(bytes)}${prepared.files?.length > 1 ? '; все файлы: ' + diagnosticSize(total) + '. JS скачаются отдельно.' : '.'}${warning ? ' ' + warning : ''}`;
     result.classList.toggle('resource-warning', Boolean(warning));
+    savePreparedExport = { code, name, prepared, separate };
     if (prepared.files?.length > 1) sendStatus.textContent = 'Для отправки одним файлом выберите «Внутри HTML».';
-    else { savePreparedShare = { code, name: filenameField.value, html: prepared.html }; send.disabled = false; }
+    else send.disabled = false;
+    try { renderSaveReport(prepared); }
+    catch { result.textContent += ' Не удалось проверить зависимости. Проверьте скачанный файл без сети.'; }
   } catch (error) {
     if (revision === saveMediaRevision) result.textContent = libraryCacheMessage(error, 'Размер не рассчитан. Попробуйте открыть сохранение ещё раз.');
   } finally {
@@ -1808,14 +1920,27 @@ async function updateSaveMediaDescription() {
   }
 }
 document.querySelector('#save-media').addEventListener('change', updateSaveMediaDescription);
-filenameField.addEventListener('input', () => { if (currentPanel() === saveDialog) void updateSaveMediaDescription(); });
+filenameField.addEventListener('input', () => {
+  if (currentPanel() !== saveDialog) return;
+  // Only a multi-file export needs to reserve the new name and rewrite paths.
+  if (savePreparedExport && !savePreparedExport.separate && savePreparedExport.code === codeField.value) {
+    savePreparedExport.name = filenameField.value;
+    document.querySelector('#save-send-status').textContent = '';
+  } else void updateSaveMediaDescription();
+});
 
 saveButton.addEventListener('click', async () => {
   if (currentPanel() === saveDialog) { closeWorkspacePanel(); return; }
   const code = codeField.value;
-  const prepared = await prepareGameHtml(code);
+  let prepared;
+  try { prepared = await prepareGameHtml(code); }
+  catch (error) {
+    inform(libraryCacheMessage(error, 'Не удалось подготовить HTML. Код остался в поле.'), true);
+    return;
+  }
   if (code !== codeField.value) return;
   saveOptions.hidden = false;
+  document.querySelector('#save-dependencies').open = false;
   saveFilesPanel.hidden = true;
   saveFileList.replaceChildren();
   saveTitle.textContent = 'Сохранить HTML';
@@ -1876,14 +2001,15 @@ shareButton.addEventListener('click', async () => {
 });
 cancelSaveButton.addEventListener('click', () => closeWorkspacePanel());
 document.querySelector('#save-send').addEventListener('click', async () => {
-  const prepared = savePreparedShare, button = document.querySelector('#save-send'), status = document.querySelector('#save-send-status');
-  if (button.disabled || !prepared || prepared.code !== codeField.value || prepared.name !== filenameField.value) return;
+  const snapshot = savePreparedExport, button = document.querySelector('#save-send'), status = document.querySelector('#save-send-status');
+  if (button.disabled || !snapshot || snapshot.code !== codeField.value || snapshot.name !== filenameField.value) return;
   button.disabled = true;
   try {
-    const result = await shareHtml(prepared.html, prepared.name);
+    const result = await shareHtml(snapshot.prepared.html, snapshot.name);
+    if (snapshot !== savePreparedExport) return;
     status.textContent = result === 'shared' ? 'Файл передан в меню отправки.' : result === 'cancelled' ? 'Отправка отменена. Код сохранён в редакторе.' : 'Отправка файла здесь недоступна. Сохраните HTML и отправьте его через приложение «Файлы».';
-  } catch { status.textContent = 'Не удалось отправить файл. Сохраните HTML и отправьте его через приложение «Файлы».'; }
-  finally { if (prepared === savePreparedShare) button.disabled = false; }
+  } catch { if (snapshot === savePreparedExport) status.textContent = 'Не удалось отправить файл. Сохраните HTML и отправьте его через приложение «Файлы».'; }
+  finally { if (snapshot === savePreparedExport) button.disabled = false; }
 });
 function showSaveFiles(files) {
   saveOptions.hidden = true;
@@ -1910,19 +2036,17 @@ function showSaveFiles(files) {
   }
   cancelSaveButton.focus();
 }
-document.querySelector('#save-form').addEventListener('submit', async event => {
+document.querySelector('#save-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (!saveFilesPanel.hidden || confirmSaveButton.disabled) return;
+  if (currentPanel() !== saveDialog || !saveFilesPanel.hidden || confirmSaveButton.disabled) return;
+  if (!savePreparedExport || savePreparedExport.code !== codeField.value || savePreparedExport.name !== filenameField.value) {
+    void updateSaveMediaDescription();
+    return;
+  }
   confirmSaveButton.disabled = true;
   try {
     const filename = htmlFilename(filenameField.value);
-    const code = codeField.value;
-    const withLibraries = !saveLibrariesField.disabled && saveLibrariesField.checked;
-    const separate = withLibraries && saveLibrariesMode.value === 'files';
-    const mediaField = document.querySelector('#save-media');
-    const withMedia = !mediaField.disabled && mediaField.checked;
-    const prepared = separate ? await prepareApplicationFiles(code, filename, withMedia) : await prepareApplicationHtml(code, withLibraries, withMedia);
-    if (code !== codeField.value || currentPanel() !== saveDialog) return;
+    const { prepared, separate } = savePreparedExport;
     hideLibraryRequest();
     mediaPreparationWarning(prepared);
     if (separate) {

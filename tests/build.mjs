@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 
 const standalone = await readFile(new URL('../onehtml-lab.html', import.meta.url), 'utf8');
 assert(standalone.includes('data:image/svg+xml,'), 'Favicon must be embedded');
@@ -15,6 +16,19 @@ assert(!/<(?:script|link)[^>]+(?:src|href)="https?:/i.test(standalone), 'No exte
 const editorLicenses = await readFile(new URL('../src/vendor/codemirror-LICENSE.txt', import.meta.url), 'utf8');
 // Git uses LF on Linux; the standalone build deliberately writes CRLF.
 const normalizeLineEndings = text => text.replace(/\r\n/g, '\n');
+// Run just the catalogue initializer from the shipped file, without the editor.
+const initializer = standalone.match(/function unpackExamples\(data, size\)[\s\S]*?const examples = JSON\.parse\(unpackExamples\('[A-Za-z0-9+/=]+', \d+\)\);/);
+assert(initializer, 'Missing standalone example catalogue');
+const examples = runInNewContext(initializer[0] + '\nexamples', { atob, TextDecoder, Uint8Array });
+const directory = new URL('../src/examples/', import.meta.url);
+const files = (await readdir(directory)).filter(file => file.endsWith('.html')).sort();
+assert.deepEqual(Array.from(examples, item => item.id + '.html').sort(), files);
+const model = (await readFile(new URL('satellite.glb', directory))).toString('base64');
+for (const { id, code } of examples) {
+  const original = normalizeLineEndings(await readFile(new URL(id + '.html', directory), 'utf8'));
+  const expected = original.replace('data-model-src="satellite.glb"', `data-model-src="data:model/gltf-binary;base64,${model}"`);
+  assert(code === expected, `Standalone example differs from its source: ${id}`);
+}
 assert(normalizeLineEndings(standalone).includes(normalizeLineEndings(editorLicenses).trim()), 'All CodeMirror copyright and permission notices must be included in full');
 const toneLicenses = normalizeLineEndings(await readFile(new URL('../src/vendor/tone-LICENSE.txt', import.meta.url), 'utf8')).trim();
 assert(standalone.includes(JSON.stringify(toneLicenses)), 'Complete Tone.js distribution notices must be present as catalog data');

@@ -57,8 +57,69 @@ const toneLicense = (await readFile(join(root, 'src/vendor/tone-LICENSE.txt'), '
 const pixiLicense = (await readFile(join(root, 'src/vendor/pixi-LICENSE.txt'), 'utf8')).trim().replace(/\r\n?/g, '\n');
 const addedLicenses = Object.fromEntries(await Promise.all([['p5@2.3.4','p5'],['@babylonjs/havok@1.3.14','havok'],['@google/model-viewer@4.4.0','model-viewer'],['aframe@1.8.0','aframe']].map(async ([key,name]) => [key,(await readFile(join(root, 'src/vendor', name+'-LICENSE.txt'), 'utf8')).trim().replace(/\r\n?/g,'\n')])));
 const p5Manifest = JSON.parse(await readFile(join(root, 'src/vendor/p5-source-2.3.4.json'), 'utf8'));
+// One raw LZ4 block for the UTF-8 catalogue. Only the small decoder ships.
+// Four-byte matches share a 64 KiB window across consecutive examples.
+function packExamples(input) {
+  const last = new Map(), output = [];
+  function extra(length) {
+    if (length < 15) return;
+    for (length -= 15; length >= 255; length -= 255) output.push(255);
+    output.push(length);
+  }
+  let start = 0;
+  function literals(end, match = 0) {
+    const length = end - start;
+    output.push((Math.min(length, 15) << 4) | Math.min(match, 15));
+    extra(length);
+    for (let i = start; i < end; i++) output.push(input[i]);
+  }
+  // Leave the final five bytes literal and begin the last match at least
+  // twelve bytes before the end, as required by the block format.
+  for (let i = 0; i <= input.length - 12; i++) {
+    const key = input.readUInt32LE(i), previous = last.get(key);
+    last.set(key, i);
+    if (i < start || previous === undefined || i - previous > 65535) continue;
+    let length = 4;
+    while (i + length < input.length - 5 && input[previous + length] === input[i + length]) length++;
+    literals(i, length - 4);
+    const offset = i - previous;
+    output.push(offset & 255, offset >> 8);
+    extra(length - 4);
+    start = i + length;
+  }
+  literals(input.length);
+  return Buffer.from(output).toString('base64');
+}
+
+function unpackExamples(data, size) {
+  const input = atob(data), output = new Uint8Array(size);
+  let pos = 0, end = 0;
+  const byte = () => input.charCodeAt(pos++);
+  function length(n) {
+    if (n === 15) {
+      let next;
+      do { next = byte(); n += next; } while (next === 255);
+    }
+    return n;
+  }
+  while (pos < input.length) {
+    const token = byte(), count = length(token >> 4);
+    for (let i = 0; i < count; i++) output[end++] = byte();
+    if (pos === input.length) break;
+    const offset = byte() | (byte() << 8), match = length(token & 15) + 4;
+    if (!offset || offset > end || end + match > size) throw Error('Invalid example block');
+    for (let i = 0; i < match; i++, end++) output[end] = output[end - offset];
+  }
+  if (end !== size) throw Error('Incomplete example block');
+  return new TextDecoder('utf-8', { fatal: true }).decode(output);
+}
+
+const exampleText = JSON.stringify(examples);
+const exampleBytes = Buffer.from(exampleText);
+const packed = packExamples(exampleBytes);
+if (unpackExamples(packed, exampleBytes.length) !== exampleText) throw Error('Example round trip failed');
 const script = '(function () {\n"use strict";\n'
-  + `const examples = ${JSON.stringify(examples)};\n`
+  + `${unpackExamples.toString()}\nconst examples = JSON.parse(unpackExamples('${packed}', ${exampleBytes.length}));\n`
   + (await Promise.all(files.map(name => readFile(join(root, 'src', name), 'utf8')))).join('\n').replace('/* TONE_LICENSE */ null', () => JSON.stringify(toneLicense)).replace('/* PIXI_LICENSE */ null', () => JSON.stringify(pixiLicense)).replace('/* ADDED_LICENSES */ null', () => JSON.stringify(addedLicenses)).replace('/* P5_SOURCE_MANIFEST */ null', () => JSON.stringify(p5Manifest)) + '\n})();';
 const license = (await readFile(join(root, 'LICENSE'), 'utf8')).trim();
 const html = template.replace('/* APP_STYLES */', () => css.replace(/<\/style/gi, '<\\/style'))

@@ -63,7 +63,12 @@ function closeWorkspacePanel(restoreFocus = true) {
   if (entry.panel === examplesDialog) closeLibraryDemo();
   if (entry.panel === activityPanel) releaseMediaPreviews();
   if (entry.panel.id === 'media-panel') { releasePromptMediaPreviews(); closeImageEdit(); }
-  if (entry.panel === saveDialog) saveFileList.replaceChildren();
+  if (entry.panel === saveDialog) {
+    saveMediaRevision++;
+    savePreparedExport = null;
+    saveFileList.replaceChildren();
+    document.querySelector('#save-dependency-list').replaceChildren();
+  }
   if (entry.panel === copyDialog) pendingManualCopy = null;
   if (currentPanel()) currentPanel().hidden = false;
   else {

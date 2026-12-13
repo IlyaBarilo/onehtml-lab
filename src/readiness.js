@@ -13,10 +13,18 @@ function resourceAddress(value) {
   return url && !/^(?:#|data:|blob:|javascript:|mailto:|tel:|about:)/i.test(url) ? url.slice(0, 1000) : '';
 }
 
-function inspectResources(code, libraries = []) {
+function inspectResources(code, libraries = [], output = null) {
   const rows = new Map();
   let overflow = false;
   function add(value, kind, index = -1) {
+    if (output && /^\s*data:/i.test(value)) {
+      output.inline(value.trim(), kind);
+      return;
+    }
+    if (output && /^\s*blob:/i.test(value)) {
+      output.temporary = true;
+      return;
+    }
     const path = resourceAddress(value);
     if (!path) return;
     if (kind === 'Ресурс CSS') {
@@ -47,7 +55,8 @@ function inspectResources(code, libraries = []) {
       const token = /^\S+/.exec(rest)?.[0];
       if (!token) break;
       rest = rest.slice(token.length);
-      if (!/^data:/i.test(token)) for (const url of token.replace(/,+$/, '').split(',')) add(url, 'Изображение');
+      if (/^data:/i.test(token)) add(token.replace(/,+$/, ''), 'Изображение');
+      else for (const url of token.replace(/,+$/, '').split(',')) add(url, 'Изображение');
       if (!token.endsWith(',')) rest = rest.replace(/^[^,]*(?:,|$)/, '');
     }
   }
@@ -57,12 +66,22 @@ function inspectResources(code, libraries = []) {
     if (!tag) continue;
     const attributes = scriptAttributes(match[2] ?? match[5]);
     const attr = name => decodeScriptUrl(attributes.get(name)?.value || '');
-    if (tag === 'script') add(attr('src'), 'Скрипт', match.index);
+    if (tag === 'script') {
+      if (output && !attr('src') && attr('data-onehtml-library')) {
+        const key = attr('data-onehtml-catalog') || attr('data-onehtml-library');
+        output.libraries.add(libraryCatalogReference(key)?.title || attr('data-onehtml-filename') || 'Скрипт');
+      }
+      const src = attr('src');
+      if (!output || !attr('data-onehtml-module-src') || !/^data:/i.test(src)) add(src, 'Скрипт', match.index);
+    }
     if (tag === 'style') css(match[3] || '');
     if (tag === 'link' && /(?:^|\s)(?:stylesheet|preload|modulepreload|icon)(?:\s|$)/i.test(attr('rel'))) {
       add(attr('href'), /stylesheet/i.test(attr('rel')) ? 'CSS' : attr('as') === 'font' ? 'Шрифт' : 'Ресурс link');
     }
     if (['img', 'input'].includes(tag)) add(attr('src'), 'Изображение');
+    if (tag === 'image' || tag === 'use') add(attr('href') || attr('xlink:href'), 'SVG');
+    if (attributes.has('data-model-src')) add(attr('data-model-src'), 'Модель');
+    if (tag === 'model-viewer') add(attr('src'), 'Модель');
     if (['audio', 'video', 'source', 'track'].includes(tag)) add(attr('src'), 'Медиа');
     if (['img', 'source'].includes(tag)) srcset(attr('srcset'));
     if (tag === 'video') add(attr('poster'), 'Изображение');
@@ -73,6 +92,18 @@ function inspectResources(code, libraries = []) {
   }
   if (typeof scanModules === 'function') {
     const modules=scanModules(code);
+    if (output) {
+      if (modules.issues.some(issue => !issue.path)) output.incomplete = true;
+      if (modules.map?.attrs.has('data-onehtml-modules')) {
+        try {
+          const info = JSON.parse(moduleDecode(modules.map.attrs.get('data-onehtml-info').value));
+          for (const group of info.groups) {
+            if (group.files.every(file => /^data:/i.test(modules.imports[file.url]))) output.libraries.add(moduleCatalog(group.key).title);
+            else output.incomplete = true;
+          }
+        } catch { output.incomplete = true; }
+      }
+    }
     for (const ref of modules.references) add(ref.moduleLocal ? ref.modulePath : ref.url,'Импорт модуля',ref.index);
     for (const issue of modules.issues) add(issue.path,'Импорт модуля');
     for (const row of libraries.filter(row=>row.reference?.format==='module' && row.filename)) add(row.path,'Файл модуля',row.reference.index);
@@ -82,6 +113,73 @@ function inspectResources(code, libraries = []) {
     rows.set(`embedded:${rows.size}`, { kind: row.title, path: row.path, state: 'Встроена в HTML', count: 1 });
   }
   return { rows: [...rows.values()], overflow };
+}
+
+// Inspect the exact bytes selected for export, without resolving paths against
+// the editor's library cache or creating a DOM from the user's HTML.
+function saveResourceReport(prepared) {
+  const adjacent = (prepared.files || []).slice(1).map(file => file.name);
+  const packaged = new Set(adjacent.map(name => './' + encodeURIComponent(name)));
+  const names = new Map((prepared.media || []).map(file => [mediaCache.get(file.id)?.dataUrl, file.name]));
+  const data = new Map();
+  const output = {
+    libraries: new Set(),
+    inline(url, kind) {
+      if (data.size < resourceLimit) data.set(url, names.get(url) || kind);
+      else if (!data.has(url)) output.incomplete = true;
+    }
+  };
+  const scan = inspectResources(prepared.html, [], output);
+  const external = new Set(), local = new Set();
+  for (const { path, kind } of scan.rows) {
+    if (packaged.has(path) && ['Скрипт', 'Импорт модуля'].includes(kind)) continue;
+    if (/^(?:https?:|\/\/|wss?:|ftp:)/i.test(path)) external.add(path);
+    else local.add(path);
+  }
+  const counts = new Map();
+  for (const label of data.values()) counts.set(label, (counts.get(label) || 0) + 1);
+  const inside = [...output.libraries, ...Array.from(counts, ([label, n]) => n > 1 ? `${label} × ${n}` : label)];
+  const warnings = [];
+  if (adjacent.length && prepared.modules) warnings.push('Модули рядом с HTML требуют HTTP-сервера.');
+  if (output.temporary) warnings.push('Временные адреса blob: могут перестать работать после закрытия страницы.');
+  if (prepared.missingMedia?.length) warnings.push(`Отсутствуют выбранные файлы — ${prepared.missingMedia.join(', ')}.`);
+  if (scan.overflow || output.incomplete || prepared.mediaReason) warnings.push('Список может быть неполным. Проверьте подключения в коде.');
+  return { inside, insideCount: output.libraries.size + data.size, adjacent, external: [...external], local: [...local], warnings };
+}
+
+function renderSaveReport(prepared) {
+  const report = saveResourceReport(prepared);
+  const details = document.querySelector('#save-dependencies');
+  const list = document.querySelector('#save-dependency-list');
+  list.replaceChildren();
+  const totals = [];
+  for (const [label, items, count = items.length] of [
+    ['Внутри HTML', report.inside, report.insideCount], ['Скачать рядом', report.adjacent],
+    ['По сети', report.external], ['Локальные пути', report.local]
+  ]) {
+    if (!count) continue;
+    totals.push(`${label} · ${formatUIInteger(count)}`);
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    const group = document.createElement('ul');
+    for (const item of items) {
+      const row = document.createElement('li');
+      row.textContent = item;
+      group.append(row);
+    }
+    list.append(heading, group);
+  }
+  for (const note of report.warnings) {
+    const warning = document.createElement('p');
+    warning.textContent = note;
+    list.append(warning);
+  }
+  const needsFiles = report.external.length || report.local.length || report.adjacent.length;
+  details.classList.toggle('needs-files', Boolean(needsFiles || report.warnings.length));
+  document.querySelector('#save-dependency-title').textContent = needsFiles ? 'Остались зависимости вне HTML'
+    : report.warnings.length ? 'Проверьте зависимости' : 'Внешних ссылок не найдено';
+  document.querySelector('#save-dependency-count').textContent = totals.join('  /  ');
+  details.hidden = false;
 }
 
 function beginReadinessRun(preparedCode) {

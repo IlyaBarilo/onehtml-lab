@@ -111,13 +111,13 @@
             <p class="help-intro">От идеи до своей игры — на телефоне или компьютере.</p>
             <ol class="help-steps">
               <li><strong>Получите код у ИИ</strong><p>Попросите сделать игру одним HTML-файлом. В экспертном режиме (шестерёнка) откройте «ИИ и запросы»: выберите основное устройство, опишите идею и скопируйте запрос в ИИ-бота.</p></li>
-              <li><strong>Вставьте HTML целиком</strong><p>Скопируйте код из ответа без пояснений и ограждений из трёх обратных кавычек. Кнопка «Вставить» заменяет весь текст. Если она недоступна, удерживайте палец в поле и выберите «Вставить»; для замены сначала выделите всё.</p></li>
+              <li><strong>Вставьте HTML целиком</strong><p>Скопируйте код из ответа. Если он в блоке Markdown, проверьте HTML в окне вставки и выберите нужный блок или весь ответ. Кнопка «Вставить» заменяет весь текст. Если она недоступна, удерживайте палец в поле и выберите «Вставить». Для замены сначала выделите всё.</p></li>
               <li><strong>Запустите и попробуйте</strong><p>Нажмите треугольник «Запустить». Проверьте управление и правила. Квадрат «Стоп» вернёт код.</p></li>
               <li><strong>Исправьте или улучшите</strong><p>В «ИИ и запросы» выберите «Изменить» или «Исправить», опишите задачу и отправьте запрос боту. Вставьте полный новый HTML. В экспертной «Истории версий» можно сравнить результат и вернуть прошлый код.</p></li>
               <li><strong>Сохраните свою игру</strong><p>Нажмите «Сохранить» и подтвердите имя game.html или задайте своё. Для подготовленных библиотек выберите встраивание «Внутри HTML», чтобы получить один файл. Откройте скачанную игру отдельно и проверьте её.</p></li>
               <li><strong>Поделитесь результатом</strong><p>Кнопка «Поделиться» открывает меню отправки файла. Если браузер его не поддерживает, отправьте сохранённый HTML через файловый менеджер.</p></li>
             </ol>
-            <details class="help-details"><summary>Без интернета</summary><p>Заранее скачайте onehtml-lab.html и откройте его в браузере. В экспертном режиме выберите «Примеры» → «Готовые игры» или «Мультимедиа»: они уже внутри редактора и не требуют сети.</p><p>Начните с «Поймай круг» на вкладке «Телефон» или выберите мультимедийный пример. Кнопка «Задание» раскрывает правку, подсказку и проверку результата. Откройте копию, измените код, запустите и сохраните результат. ИИ-боту потребуется отдельное подключение к интернету.</p><p>Библиотеки не входят в редактор. Игры с ними подготовьте заранее: загрузите нужные копии, сохраните с встраиванием и проверьте скачанный HTML без сети. Свои изображения и звук добавьте кнопкой «Медиа», укажите их имена в запросе ИИ и сохраните HTML с встраиванием. Другие внешние ресурсы автоматически не упаковываются.</p></details>
+            <details class="help-details"><summary>Без интернета</summary><p>Заранее скачайте onehtml-lab.html и откройте его в браузере. В экспертном режиме откройте «Примеры». На карточках видно, что доступно без сети и какие библиотеки нужно подготовить.</p><p>Начните с «Поймай круг» на вкладке «Телефон» или выберите мультимедийный пример. Кнопка «Задание» раскрывает правку, подсказку и проверку результата. Откройте копию, измените код, запустите и сохраните результат. ИИ-боту потребуется отдельное подключение к интернету.</p><p>Библиотеки не входят в редактор. Заранее загрузите нужные копии. Свои изображения и звук добавьте кнопкой «Медиа» и укажите их имена в запросе ИИ. При сохранении выберите встраивание и раскройте сводку под размером HTML. Проверьте скачанный файл без сети. Другие внешние ресурсы автоматически не упаковываются.</p></details>
             <details class="help-details"><summary>Если не получается</summary><p><strong>Вставился только кусок:</strong> скопируйте весь HTML, выделите всё в поле и вставьте заново. Обычная вставка работает в позиции курсора.</p><p><strong>Ошибка или пустой экран:</strong> откройте строку сообщений. В экспертном режиме доступна «Диагностика и библиотеки»: скопируйте отчёт для ИИ. Если ошибок нет, опишите боту, что видите и что ожидали.</p><p><strong>Нужна библиотека:</strong> подключитесь к сети и подтвердите её загрузку в сообщениях. Для занятия без сети выберите готовый пример без библиотек.</p><p><strong>Не найти файл:</strong> проверьте загрузки браузера или папку «Загрузки». Если скачалось несколько файлов, соберите HTML и JS в одной папке с исходными именами.</p></details>
             <p class="help-note">Перед завершением сохраните HTML-файл. Черновик в браузере помогает продолжить работу, но не заменяет отдельную копию.</p>
           </div>
@@ -318,7 +318,13 @@
           <select id="save-libraries-mode" class="save-library-mode" aria-label="Как сохранить библиотеки" aria-describedby="save-libraries-hint" hidden><option value="inline">Внутри HTML</option><option value="files">Отдельные файлы</option></select>
           <p id="save-libraries-hint" class="save-library-hint"></p></div>
           <div id="save-media-options" class="save-choice" hidden><label class="save-library-option" for="save-media"><input id="save-media" type="checkbox" aria-describedby="save-media-hint"><span>Встроить медиа и 3D-модели</span></label><p id="save-media-hint" class="save-library-hint"></p></div>
-          <p id="save-result-size" class="save-library-hint" role="status"></p><p id="save-send-status" class="save-library-hint" role="status" aria-live="polite"></p>
+          <p id="save-result-size" class="save-library-hint" role="status"></p>
+          <details id="save-dependencies" hidden>
+            <summary><strong id="save-dependency-title"></strong><span id="save-dependency-count"></span></summary>
+            <div id="save-dependency-list"></div>
+            <p class="save-library-hint">Проверены ссылки в HTML и встроенных стилях. Загрузки из JavaScript и внешних стилей могут быть не видны. Проверьте скачанный файл без сети.</p>
+          </details>
+          <p id="save-send-status" class="save-library-hint" role="status" aria-live="polite"></p>
         </div>
         <div id="save-files" hidden>
           <p class="dialog-copy">Сохраните все файлы в одну папку, затем откройте HTML. Если скачались не все — нажмите на нужный файл.</p>
@@ -328,6 +334,19 @@
       <div class="dialog-actions panel-ui-footer"><button id="cancel-save" type="button" data-panel-icon="back" aria-label="Отмена"></button><button id="save-send" type="button" data-panel-icon="share" aria-label="Отправить HTML-файл" disabled></button><button id="confirm-save" class="ai-primary" type="submit" data-ai-icon="open">Сохранить</button><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
     </form>
   </section>
+  <dialog class="panel-ui" id="paste-review" aria-labelledby="paste-review-title" aria-describedby="paste-review-note">
+    <form method="dialog">
+      <h2 id="paste-review-title">HTML в Markdown</h2>
+      <p class="dialog-copy" id="paste-review-note"></p>
+      <select id="paste-review-choice" aria-label="Что вставить"></select>
+      <textarea id="paste-review-source" aria-label="Предпросмотр вставки" readonly spellcheck="false" wrap="off"></textarea>
+      <p id="paste-review-warning" role="status"></p>
+      <div class="dialog-actions">
+        <button value="cancel">Отмена</button>
+        <button class="primary" value="paste" id="paste-review-confirm">Вставить</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="panel-ui" id="checkpoint-dialog" aria-labelledby="checkpoint-title" aria-describedby="checkpoint-note">
     <form method="dialog">
       <h2 id="checkpoint-title">Контрольная версия</h2>

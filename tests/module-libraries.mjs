@@ -167,6 +167,16 @@ try {
         await page.locator('#activity-close').click();
         await page.locator('#save').click();await page.locator('#save-libraries-mode').selectOption('files');
         assert.match(await page.locator('#save-libraries-hint').innerText(),/HTTP.*без сервера/);
+        await page.locator('#save-dependencies summary').click();
+        const report = page.locator('#save-dependency-list');
+        assert.match(await report.innerText(),/Скачать рядом/);
+        assert.match(await report.innerText(),/three-r180-three\.core\.js/);
+        assert.match(await report.innerText(),/HTTP-сервера/);
+        assert(!/Локальные пути|По сети|Внутри HTML/.test(await report.innerText()));
+        await page.locator('#save-libraries-mode').selectOption('inline');
+        await report.getByText('Внутри HTML').waitFor();
+        assert.match(await report.innerText(),/Three\.js r180/);
+        assert(!/Локальные пути|По сети|Скачать рядом|data:|HTTP-сервера/.test(await report.innerText()));
         await page.locator('#cancel-save').click();
         await page.waitForFunction(()=>document.querySelector('#draft-status').textContent==='Сохранено');
         await page.reload();await page.waitForFunction(()=>!document.querySelector('#code').disabled);
