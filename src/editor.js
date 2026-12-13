@@ -529,6 +529,7 @@ function initCodeEditor() {
   applyCodeView();
   initEditorTextSize();
   editButton.addEventListener('click', openCodeTools);
+  document.querySelector('#study-open').addEventListener('click', () => openStudy());
   codeField.addEventListener('compositionstart', () => { syntaxComposing = true; clearCodeColors(); });
   codeField.addEventListener('compositionend', () => { syntaxComposing = false; scheduleCodeLayout(); });
   document.addEventListener('selectionchange', () => { if (document.activeElement === codeField) scheduleCodeLayout(); });

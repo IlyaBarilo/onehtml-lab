@@ -42,6 +42,8 @@
 .panel-ui-search input { width:100%; min-width:0; padding:8px 0; font:inherit; font-size:16px; border:0; outline:0; color:var(--lib-text); background:transparent; }
 .panel-ui-search input::placeholder { color:var(--lib-muted); }
 .panel-ui .example-list { display:block; margin:0; }
+#examples-dialog #mini-examples { margin-left:auto; padding-inline:10px; white-space:nowrap; }
+#examples-dialog #mini-examples + .panel-ui-theme { margin-left:0; }
 .panel-ui .example-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 8px; padding:10px 8px; min-height:70px; border:0; border-bottom:1px solid var(--lib-line); border-radius:8px; background:transparent; color:var(--lib-text); }
 .panel-ui .example-card:focus-within { background:var(--lib-bg); }
 @media (hover:hover) { .panel-ui .example-card:hover { background:var(--lib-bg); } }
@@ -359,6 +361,44 @@ dialog.panel-ui h2 { margin-bottom:12px; font-size:19px; }
 dialog.panel-ui .dialog-copy { color:var(--lib-muted); font-size:16px; }
 dialog.panel-ui .dialog-actions { gap:4px; margin-top:16px; }
 dialog.panel-ui .dialog-actions button.primary { background:#2764d8; color:#fff; }
+#study-dialog { width:min(660px,calc(100% - 20px)); padding:12px 16px 16px; }
+.study-heading, .study-actions, .trial-values { display:flex; align-items:center; gap:8px; }
+#study-dialog .study-heading { margin-bottom:8px; justify-content:space-between; }
+#study-dialog h2 { margin:0; font-size:18px; }
+#study-dialog p { margin:6px 0 12px; color:var(--lib-muted); font:14px/1.45 system-ui,sans-serif; }
+#study-dialog :is(strong,button) { overflow-wrap:anywhere; }
+#study-dialog .study-primary { color:#fff; background:#2764d8; }
+#study-links { display:grid; gap:6px; margin-bottom:14px; }
+#study-links button { text-align:left; font-size:15px; line-height:1.35; }
+#trial-tools label { display:block; font-size:14px; font-weight:600; margin-bottom:4px; }
+#trial-tools :is(select,input) { min-width:0; min-height:44px; accent-color:var(--lib-blue); }
+#trial-tools :is(select,input:not([type=range])) { border:1px solid var(--lib-line); border-radius:9px; font-size:16px; background:var(--lib-bg); color:var(--lib-text); padding:6px; }
+#trial-parameter { width:100%; }
+.trial-values { margin-top:8px; }
+#trial-slider, #trial-color { flex:1; margin:0; cursor:pointer; }
+#trial-number { width:94px; }
+#trial-unit { font:15px monospace; }
+#trial-stage { display:grid; place-items:center; border-radius:12px; overflow:hidden; background:var(--lib-soft); min-height:90px; }
+#trial-stage iframe { width:100%; height:clamp(186px,calc(100dvh - 364px),420px); background:white; border:0; }
+#study-dialog .study-actions { justify-content:flex-end; }
+#study-back { margin-right:auto; }
+#trial-tools :focus-visible { outline:2px solid var(--lib-blue); }
+@media (max-width:380px) {
+  #study-dialog { padding:8px 10px 12px; }
+  #study-dialog .study-actions button:not(.panel-icon-button) { padding-inline:7px; font-size:15px; }
+  #study-dialog .study-actions { gap:4px; }
+}
+@media (max-height:620px) {
+  #study-dialog .study-heading { margin-bottom:2px; }
+  #study-dialog p { margin:4px 0 6px; }
+  #study-dialog .study-actions { position:sticky; bottom:0; background:var(--lib-surface); }
+}
+@media (min-width:800px) {
+  #study-dialog:has(#study-trial:not([hidden])) { width:min(980px,calc(100% - 40px)); }
+  #study-trial:not([hidden]):has(#trial-tools:not([hidden])) { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:8px 18px; grid-template-rows:auto 1fr auto; }
+  #trial-stage { grid-column:2; grid-row:1/4; width:100%; }
+  #trial-stage iframe { height:min(62dvh,560px); }
+}
 #paste-review { width:min(600px,calc(100% - 24px)); padding:16px; }
 #paste-review :is(select,textarea) { display:block; width:100%; min-height:44px; margin-top:10px; padding:8px; border:1px solid var(--lib-line); border-radius:8px; color:var(--lib-text); background:var(--lib-bg); font-size:16px; }
 #paste-review-source { height:clamp(90px,32dvh,340px); resize:vertical; font-family:monospace; line-height:1.4; }

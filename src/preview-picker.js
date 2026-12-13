@@ -7,6 +7,7 @@ let pickerArmed = false;
 let pickerTimer;
 let pickerGeneration = 0;
 let pickerCandidate = null;
+let pickerRules = [];
 let pickerSource = null;
 let aiElementContext = null;
 
@@ -47,7 +48,7 @@ function cancelPreviewPicker(focus = false, releaseFrame = false) {
   clearTimeout(pickerTimer);
   if (pickerActive) sendPickerControl(false);
   if (pickerActive && activeFrame) activeFrame.inert = false;
-  pickerActive = false; pickerCandidate = null; pickerSource = null;
+  pickerActive = false; pickerCandidate = null; pickerSource = null; pickerRules = [];
   pickerArmed = false;
   pickerGeneration++;
   if (releaseFrame) pickerReadyFrame = null;
@@ -79,12 +80,13 @@ function renderPreviewPicker() {
   pickerButton.setAttribute('aria-pressed', String(pickerActive));
   pickerButton.setAttribute('aria-busy', String(pickerActive && !pickerArmed));
   pickerButton.title = pickerActive ? 'Отменить выбор элемента' : previewCode !== codeField.value && running
-    ? 'Перезапустите изменённый код перед выбором' : 'Выбрать элемент нажатием для запроса ИИ';
+    ? 'Перезапустите изменённый код перед выбором' : 'Указать элемент для ИИ или перехода к коду';
   pickerBar.hidden = !pickerActive;
   document.querySelector('#picker-description').textContent = pickerCandidate
-    ? 'Выбрано: ' + pickedElementTitle(pickerCandidate) + '. Нажмите «К запросу».'
+    ? 'Выбрано: ' + pickedElementTitle(pickerCandidate) + '. Выберите «К коду» или «К запросу».'
     : pickerArmed ? 'Нажмите на элемент один раз. Обводить область не нужно; страницу можно прокручивать.' : 'Включение выбора…';
   document.querySelector('#picker-accept').disabled = !pickerCandidate;
+  document.querySelector('#picker-code').disabled = !pickerCandidate;
 }
 
 function updatePreviewPicker() {
@@ -107,6 +109,13 @@ function updateAiElementCard() {
 function initPreviewPicker() {
   pickerButton.addEventListener('click', () => pickerActive ? cancelPreviewPicker(true) : startPreviewPicker());
   document.querySelector('#picker-cancel').addEventListener('click', () => cancelPreviewPicker(true));
+  document.querySelector('#picker-code').addEventListener('click', () => {
+    if (!pickerActive || !pickerCandidate || pickerSource.code !== codeField.value || pickerSource.scope !== gameStorageScope) return;
+    const element = pickerCandidate, rules = pickerRules;
+    cancelPreviewPicker(true);
+    if (previewExpanded) setPreviewExpanded(false);
+    openStudy(element, rules);
+  });
   document.querySelector('#picker-accept').addEventListener('click', () => {
     if (!pickerActive || !pickerCandidate || pickerSource.code !== codeField.value || pickerSource.scope !== gameStorageScope) return;
     aiElementContext = { ...pickerSource, element: pickerCandidate };
@@ -130,6 +139,10 @@ function initPreviewPicker() {
     if (data.type !== 'onehtml-lab:picked') return;
     const element = data.element === null ? null : normalizePickedElement(data.element);
     if (data.element !== null && !element) return;
+    pickerRules = Array.isArray(data.rules) ? data.rules.slice(0, 40).filter(row => row &&
+      Number.isInteger(row.index) && row.index >= 0 && row.index < 100 &&
+      Number.isInteger(row.occurrence) && row.occurrence >= 0 && row.occurrence < 2000 &&
+      typeof row.selector === 'string' && row.selector.length <= 300) : [];
     pickerCandidate = element; renderPreviewPicker();
   });
 }

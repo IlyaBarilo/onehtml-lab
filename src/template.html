@@ -48,7 +48,7 @@
         <button id="expert-toggle" class="icon-button expert-button" type="button" aria-label="Экспертный режим" aria-pressed="false" title="Включить экспертный режим">
           <!-- ICON:expert -->
         </button>
-        <button id="preview-pick" class="icon-button" type="button" aria-label="Указать элемент для ИИ" aria-pressed="false" title="Указать элемент для изменения через ИИ" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5M9 8l2 12 3-4 4 4 2-2-4-4 4-3Z"/></svg></button>
+        <button id="preview-pick" class="icon-button" type="button" aria-label="Указать элемент для ИИ или перехода к коду" aria-pressed="false" title="Указать элемент для ИИ или перехода к коду" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5M9 8l2 12 3-4 4 4 2-2-4-4 4-3Z"/></svg></button>
         <button id="preview-expand" class="icon-button" type="button" aria-label="Развернуть игру" aria-pressed="false" title="Развернуть игру" hidden><!-- ICON:expand --></button>
       </div>
     </header>
@@ -75,6 +75,7 @@
     <p id="speed-strip" hidden></p>
     <div id="picker-bar" hidden>
       <span id="picker-description" role="status" aria-live="polite"></span>
+      <button id="picker-code" class="import-button" type="button" disabled>К коду</button>
       <button id="picker-accept" class="import-button" type="button" disabled>К запросу</button>
       <button id="picker-cancel" class="icon-button" type="button" aria-label="Отменить выбор элемента" title="Отменить выбор элемента" data-panel-icon="close"> </button>
     </div>
@@ -117,6 +118,7 @@
               <li><strong>Сохраните свою игру</strong><p>Нажмите «Сохранить» и подтвердите имя game.html или задайте своё. Для подготовленных библиотек выберите встраивание «Внутри HTML», чтобы получить один файл. Откройте скачанную игру отдельно и проверьте её.</p></li>
               <li><strong>Поделитесь результатом</strong><p>Кнопка «Поделиться» открывает меню отправки файла. Если браузер его не поддерживает, отправьте сохранённый HTML через файловый менеджер.</p></li>
             </ol>
+            <details class="help-details"><summary>Как разобраться в коде</summary><p>В экспертном режиме откройте «Примеры» → «Мини-примеры». Значок книги раскрывает задание, подсказку и проверку. Откройте копию и запустите её. Нажмите значок указателя, выберите элемент, затем «К коду». Для Canvas можно найти само поле.</p><p>В «Редактировании» откройте «Эксперимент на копии». Выберите параметр и запустите копию. После изменения значения она перезапустится без сети. Только «Применить» переносит изменения в редактор.</p></details>
             <details class="help-details"><summary>Без интернета</summary><p>Заранее скачайте onehtml-lab.html и откройте его в браузере. В экспертном режиме откройте «Примеры». На карточках видно, что доступно без сети и какие библиотеки нужно подготовить.</p><p>Начните с «Поймай круг» на вкладке «Телефон» или выберите мультимедийный пример. Кнопка «Задание» раскрывает правку, подсказку и проверку результата. Откройте копию, измените код, запустите и сохраните результат. ИИ-боту потребуется отдельное подключение к интернету.</p><p>Библиотеки не входят в редактор. Заранее загрузите нужные копии. Свои изображения и звук добавьте кнопкой «Медиа» и укажите их имена в запросе ИИ. При сохранении выберите встраивание и раскройте сводку под размером HTML. Проверьте скачанный файл без сети. Другие внешние ресурсы автоматически не упаковываются.</p></details>
             <details class="help-details"><summary>Если не получается</summary><p><strong>Вставился только кусок:</strong> скопируйте весь HTML, выделите всё в поле и вставьте заново. Обычная вставка работает в позиции курсора.</p><p><strong>Ошибка или пустой экран:</strong> откройте строку сообщений. В экспертном режиме доступна «Диагностика и библиотеки»: скопируйте отчёт для ИИ. Если ошибок нет, опишите боту, что видите и что ожидали.</p><p><strong>Нужна библиотека:</strong> подключитесь к сети и подтвердите её загрузку в сообщениях. Для занятия без сети выберите готовый пример без библиотек.</p><p><strong>Не найти файл:</strong> проверьте загрузки браузера или папку «Загрузки». Если скачалось несколько файлов, соберите HTML и JS в одной папке с исходными именами.</p></details>
             <p class="help-note">Перед завершением сохраните HTML-файл. Черновик в браузере помогает продолжить работу, но не заменяет отдельную копию.</p>
@@ -164,8 +166,9 @@
         <div class="panel-body edit-body">
           <div class="edit-actions edit-primary-actions"><button id="edit-undo" type="button" disabled aria-label="Отменить" data-panel-icon="undo"></button><button id="edit-redo" type="button" disabled aria-label="Повторить" data-panel-icon="redo"></button><button id="edit-panel-find" type="button" aria-label="Поиск и замена в коде" data-ai-icon="search">Поиск и замена в коде</button></div>
           <section class="edit-section" aria-label="Помощь с текущим кодом"><div class="edit-actions"><button id="edit-explain" type="button" aria-label="Объяснить код" data-ai-icon="lesson">Объяснить код</button><button id="edit-check" type="button" aria-label="Проверить изменение" data-ai-icon="check">Проверить изменение</button></div><p class="edit-note">Подготовить запрос внешнему ИИ. Для объяснения можно заранее выделить фрагмент в редакторе.</p></section>
+          <section class="edit-section"><button id="study-open" type="button">Эксперимент на копии</button><p class="edit-note">Измените цвет, размер или время и проверьте результат без правок в редакторе.</p></section>
           <section id="code-guide" class="edit-section" aria-labelledby="code-guide-title" hidden><h3 id="code-guide-title">Разбор примера</h3><p class="edit-note">Нажмите на название участка, чтобы выделить его в текущем коде.</p><ul id="code-guide-list"></ul></section>
-          <p id="code-guide-note" class="edit-note">Разбор участков доступен для открытых копий «Поймай круг» и мультимедийных примеров. Для другого HTML используйте поиск и объяснение кода.</p>
+          <p id="code-guide-note" class="edit-note">Разбор участков доступен для открытых копий «Поймай круг», мини-примеров и мультимедийных приложений. Для другого HTML используйте поиск и объяснение кода.</p>
           <form id="edit-line-form" class="edit-section">
             <label for="edit-line">Перейти к строке</label>
             <div class="edit-line-row"><input id="edit-line" type="text" inputmode="numeric" pattern="[0-9]+" required autocomplete="off" placeholder="Номер строки"><button type="submit">Перейти</button></div>
@@ -334,6 +337,35 @@
       <div class="dialog-actions panel-ui-footer"><button id="cancel-save" type="button" data-panel-icon="back" aria-label="Отмена"></button><button id="save-send" type="button" data-panel-icon="share" aria-label="Отправить HTML-файл" disabled></button><button id="confirm-save" class="ai-primary" type="submit" data-ai-icon="open">Сохранить</button><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
     </form>
   </section>
+  <dialog class="panel-ui" id="study-dialog" aria-labelledby="study-title">
+    <div class="study-heading"><h2 id="study-title">Код элемента</h2><button id="study-close" type="button" data-panel-icon="close" aria-label="Закрыть без изменений"></button></div>
+    <section id="study-source">
+      <strong id="study-element"></strong>
+      <p id="study-note"></p>
+      <div id="study-links"></div>
+      <button type="button" id="study-try" class="study-primary">Эксперимент на копии</button>
+    </section>
+    <section id="study-trial" hidden>
+      <div id="trial-tools">
+        <label for="trial-parameter">Параметр</label>
+        <select id="trial-parameter"></select>
+        <div class="trial-values">
+          <input type="range" id="trial-slider" aria-label="Изменить значение">
+          <input type="number" id="trial-number" aria-label="Точное значение" inputmode="decimal">
+          <input type="color" id="trial-color" aria-label="Выбрать цвет">
+          <span id="trial-unit"></span>
+        </div>
+        <p id="trial-original"></p>
+      </div>
+      <div id="trial-stage"><button type="button" id="trial-start" class="study-primary">Запустить копию</button></div>
+      <p id="trial-status" role="status"></p>
+      <div class="study-actions">
+        <button id="study-back" type="button" data-panel-icon="back" aria-label="К найденному коду"></button>
+        <button id="trial-reset" type="button">Сбросить</button>
+        <button id="trial-apply" type="button" class="study-primary">Применить</button>
+      </div>
+    </section>
+  </dialog>
   <dialog class="panel-ui" id="paste-review" aria-labelledby="paste-review-title" aria-describedby="paste-review-note">
     <form method="dialog">
       <h2 id="paste-review-title">HTML в Markdown</h2>
@@ -491,7 +523,7 @@
       </div>
       <div id="library-demo-stage"></div>
     </section>
-    <div class="panel-ui-footer"><span id="example-count" role="status" aria-live="polite"></span><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
+    <div class="panel-ui-footer"><span id="example-count" role="status" aria-live="polite"></span><button type="button" id="mini-examples" aria-controls="example-list">Мини-примеры</button><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
   </section>
   <section id="copy-dialog" class="work-panel panel-ui tool-screen" aria-labelledby="copy-title" hidden>
     <div class="panel-heading"><h2 id="copy-title">Скопируйте текст</h2><button id="copy-close" type="button" aria-label="Закрыть копирование" data-panel-icon="close"> </button></div>

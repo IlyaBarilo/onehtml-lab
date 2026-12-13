@@ -1,6 +1,31 @@
 // Prepared maps use syntax nodes in the current document, never stored line numbers.
 // Parsing is inert: no HTML is inserted and no user script is executed.
 const codeGuides = {
+  'mini-timer': [
+    ['Длительность', 'Начальное число секунд.', 'VariableDeclaration', /const\s+duration\s*=/g],
+    ['Табло и шкала', 'Функция draw обновляет цифры и полосу времени.', 'FunctionDeclaration', /function\s+draw\s*\(/g]
+  ],
+  'mini-score': [
+    ['Цена звезды', 'Число очков за одно нажатие.', 'VariableDeclaration', /const\s+points\s*=/g],
+    ['Счёт на экране', 'showScore выводит накопленные очки.', 'FunctionDeclaration', /function\s+showScore\s*\(/g]
+  ],
+  'mini-drag': [
+    ['Фишка', 'Размер, положение и управление касанием.', 'RuleSet', /#piece\s*\{/g],
+    ['Границы поля', 'Функция move ограничивает координаты и перемещает фишку.', 'FunctionDeclaration', /function\s+move\s*\(/g]
+  ],
+  'mini-motion': [
+    ['Вращение', 'Длительность одного оборота в секундах.', 'RuleSet', /#orbit\s*\{/g],
+    ['Пауза', 'Связь движения с подписью кнопки.', 'FunctionDeclaration', /function\s+draw\s*\(/g]
+  ],
+  'mini-sound': [
+    ['Частота', 'Высота ноты в герцах.', 'VariableDeclaration', /const\s+frequency\s*=/g],
+    ['Создание звука', 'Запуск генератора, изменение громкости и остановка.', 'FunctionDeclaration', /async\s+function\s+playTone\s*\(/g]
+  ],
+  'mini-swipe': [
+    ['Длина жеста', 'Минимальное смещение в пикселях.', 'VariableDeclaration', /const\s+threshold\s*=/g],
+    ['Карточки', 'Текст и порядок показа.', 'VariableDeclaration', /const\s+slides\s*=/g],
+    ['Переключение', 'Переход между карточками по кругу.', 'FunctionDeclaration', /function\s+step\s*\(/g]
+  ],
   'sound-panel': [
     ['Характеры звука', 'Массив sounds: названия, клавиши, частоты, длительность и цвета четырёх звуков.', 'VariableDeclaration', /const\s+sounds\s*=/g],
     ['Визуальный отклик', 'Функция showSound связывает выбранный звук с формой, цветом и подписью.', 'FunctionDeclaration', /function\s+showSound\s*\(/g],
@@ -83,6 +108,7 @@ function updateCodeGuide() {
   const section = document.querySelector('#code-guide'), list = document.querySelector('#code-guide-list');
   const empty = !codeField.value.trim();
   for (const id of ['edit-explain', 'edit-check']) document.querySelector('#' + id).disabled = empty || modeBusy || readingClipboard;
+  document.querySelector('#study-open').disabled = empty || modeBusy || readingClipboard;
   const id = currentCodeGuideId();
   section.hidden = !id;
   document.querySelector('#code-guide-note').hidden = Boolean(id);

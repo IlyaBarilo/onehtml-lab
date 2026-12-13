@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Движение по орбите</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    font: 16px/1.45 system-ui, sans-serif; color: #17283e; background: #f3f6fc }
+  main { width: min(94%, 420px); padding: 18px; text-align: center;
+    background: white; border-radius: 24px; box-shadow: 0 12px 48px #23395114 }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 10px 0; color: #475b75 }
+  button { padding: 12px 18px; min-height: 48px; color: white; background: #3b56c5;
+    border: 0; border-radius: 14px; cursor: pointer; font: bold 16px system-ui }
+  button:active { transform: scale(.96) }
+  button:focus-visible { outline: 3px solid #ef8c20; outline-offset: 3px }
+  #orbit { width: 140px; aspect-ratio: 1; margin: 24px auto; position: relative;
+    border-radius: 50%; border: 2px dashed #91a5e0; animation: turn linear infinite;
+    animation-duration: 4s }
+  #orbit::before { content: ""; position: absolute; inset: 30%; border-radius: 50%;
+    background: #ffbf4a; box-shadow: 0 0 0 10px #fff3cc }
+  #moon { position: absolute; width: 32px; height: 32px; top: 50%; left: 100%;
+    transform: translate(-50%, -50%); background: #4363db; border-radius: 50% }
+  @keyframes turn {
+    from { transform: rotate(0deg) }
+    to { transform: rotate(360deg) }
+  }
+  @media (max-height: 300px) {
+    main { padding: 8px }
+    h1, main > p:not([role]) { display: none }
+    p { margin: 2px 0 }
+    main > #orbit { width: 88px; margin: 14px auto }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Движение по орбите</h1>
+  <div id="orbit"><div id="moon"></div></div>
+  <button id="pause">Пауза</button>
+</main>
+<script>
+const orbit = document.querySelector('#orbit');
+const pause = document.querySelector('#pause');
+let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw() {
+  orbit.style.animationPlayState = moving ? 'running' : 'paused';
+  pause.textContent = moving ? 'Пауза' : 'Продолжить';
+}
+pause.onclick = () => {
+  moving = !moving;
+  draw();
+};
+draw();
+</script>
+</body>
+</html>

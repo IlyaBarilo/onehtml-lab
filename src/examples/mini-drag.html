@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перетаскивание</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    font: 16px/1.45 system-ui, sans-serif; color: #17283e; background: #f3f6fc }
+  main { width: min(94%, 420px); padding: 18px; text-align: center;
+    background: white; border-radius: 24px; box-shadow: 0 12px 48px #23395114 }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 10px 0; color: #475b75 }
+  button { padding: 12px 18px; min-height: 48px; color: white; background: #6047ba;
+    border: 0; border-radius: 14px; cursor: pointer; font: bold 16px system-ui }
+  button:active { transform: scale(.96) }
+  button:focus-visible { outline: 3px solid #ef8c20; outline-offset: 3px }
+  #field { position: relative; height: 180px; border-radius: 18px;
+    background: radial-gradient(#bdc7dc 1px, transparent 1px) 0 0 / 16px 16px, #f3f6fc }
+  #piece { position: absolute; width: 66px; height: 66px; padding: 0;
+    touch-action: none; cursor: grab; font-size: 30px }
+  #piece:active { cursor: grabbing }
+  output { display: block; margin-top: 10px; font-variant-numeric: tabular-nums }
+  @media (max-height: 300px) {
+    main { padding: 8px }
+    h1, main > p:not([role]) { display: none }
+    p { margin: 2px 0 }
+    #field { height: 120px }
+    output { margin-top: 4px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Перетаскивание</h1>
+  <p>Тяните фишку или двигайте её стрелками</p>
+  <div id="field"><button id="piece" aria-label="Фишка">✥</button></div>
+  <output id="position"></output>
+</main>
+<script>
+const step = 12; // шаг стрелки в пикселях
+const field = document.querySelector('#field');
+const piece = document.querySelector('#piece');
+let drag = null;
+
+function move(x, y) {
+  // Учитываем размер самой фишки.
+  x = Math.max(0, Math.min(x, field.clientWidth - piece.offsetWidth));
+  y = Math.max(0, Math.min(y, field.clientHeight - piece.offsetHeight));
+  piece.style.left = x + 'px';
+  piece.style.top = y + 'px';
+  document.querySelector('#position').textContent = 'X ' + Math.round(x) + ' · Y ' + Math.round(y);
+}
+piece.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  piece.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, x: event.clientX - piece.offsetLeft, y: event.clientY - piece.offsetTop };
+};
+piece.onpointermove = event => {
+  if (drag?.id === event.pointerId) move(event.clientX - drag.x, event.clientY - drag.y);
+};
+piece.onlostpointercapture = () => { drag = null; };
+piece.onkeydown = event => {
+  const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  move(piece.offsetLeft + delta[0], piece.offsetTop + delta[1]);
+};
+window.onresize = () => move(piece.offsetLeft, piece.offsetTop);
+move(32, 48);
+</script>
+</body>
+</html>

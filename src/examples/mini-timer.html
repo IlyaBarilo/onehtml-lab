@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обратный отсчёт</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    font: 16px/1.45 system-ui, sans-serif; color: #17283e; background: #f3f6fc }
+  main { width: min(94%, 420px); padding: 18px; text-align: center;
+    background: white; border-radius: 24px; box-shadow: 0 12px 48px #23395114 }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 10px 0; color: #475b75 }
+  button { padding: 12px 18px; min-height: 48px; color: white; background: #305bd1;
+    border: 0; border-radius: 14px; cursor: pointer; font: bold 16px system-ui }
+  button:active { transform: scale(.96) }
+  button:focus-visible { outline: 3px solid #ef8c20; outline-offset: 3px }
+  output { display: block; font-size: 68px; font-weight: 750; line-height: 1.25 }
+  progress { width: 90%; height: 16px; accent-color: #305bd1; margin-bottom: 12px }
+  #reset { background: #e7eefb; color: #294681 }
+  @media (max-height: 300px) {
+    main { padding: 8px }
+    h1, main > p:not([role]) { display: none }
+    p { margin: 2px 0 }
+    output { font-size: 36px }
+    progress { margin-bottom: 4px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Обратный отсчёт</h1>
+  <p id="status" role="status">Нажмите «Старт»</p>
+  <output id="seconds" aria-live="off"></output>
+  <progress id="bar" aria-label="Осталось времени"></progress>
+  <div><button id="start">Старт</button> <button id="reset">Сброс</button></div>
+</main>
+<script>
+const duration = 10; // секунды
+const bar = document.querySelector('#bar');
+const start = document.querySelector('#start');
+const note = document.querySelector('#status');
+let remaining = duration;
+let timer = null;
+bar.max = duration;
+
+function draw() {
+  document.querySelector('#seconds').textContent = Math.ceil(remaining);
+  bar.value = remaining;
+}
+function stop(message) {
+  clearInterval(timer);
+  timer = null;
+  start.textContent = 'Старт';
+  note.textContent = message;
+}
+start.onclick = () => {
+  if (timer !== null) return stop('Пауза');
+  if (remaining <= 0) remaining = duration;
+  const end = performance.now() + remaining * 1000;
+  start.textContent = 'Пауза';
+  note.textContent = 'Осталось секунд';
+  draw();
+  timer = setInterval(() => {
+    remaining = Math.max(0, (end - performance.now()) / 1000);
+    draw();
+    if (remaining === 0) stop('Время вышло!');
+  }, 50);
+};
+document.querySelector('#reset').onclick = () => {
+  stop('Нажмите «Старт»');
+  remaining = duration;
+  draw();
+};
+draw();
+</script>
+</body>
+</html>

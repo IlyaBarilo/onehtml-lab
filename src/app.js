@@ -618,13 +618,29 @@ function updateExampleCategoryButtons() {
   }
 }
 
+let beforeMiniExamples = null;
+const miniExamples = document.querySelector('#mini-examples');
+miniExamples.addEventListener('click', () => setExampleCategory(beforeMiniExamples?.category || 'mini'));
+
 function setExampleCategory(category) {
-  if (!['games', 'media', 'fix', 'tests'].includes(category)) return;
+  if (!['games', 'media', 'fix', 'tests', 'mini'].includes(category)) return;
+  const search = document.querySelector('#example-search');
+  if (category === 'mini' && !beforeMiniExamples) {
+    beforeMiniExamples = { category: selectedExampleCategory, query: search.value };
+    search.value = '';
+  } else if (category !== 'mini' && beforeMiniExamples) {
+    search.value = category === beforeMiniExamples.category ? beforeMiniExamples.query : '';
+    beforeMiniExamples = null;
+  }
+  miniExamples.textContent = category === 'mini' ? 'К разделам' : 'Мини-примеры';
+  document.querySelector('#examples-title').textContent = category === 'mini' ? 'Мини-примеры' : 'Примеры';
   selectedExampleCategory = category;
   if (libraryDemo.hidden) updateExampleCategoryButtons();
   else closeLibraryDemo();
   document.querySelector('#example-platform-tabs').hidden = category !== 'games';
-  document.querySelector('#example-guide').textContent = category === 'fix'
+  document.querySelector('#example-guide').textContent = category === 'mini'
+    ? 'Откройте задание значком книги, затем откройте копию. В «Редактировании» выберите «Эксперимент на копии» или перейдите к участку кода. Все шесть примеров работают без сети.'
+    : category === 'fix'
     ? 'Это исходные игры ИИ с ошибками. Откройте копию, запустите и попробуйте исправить её. При первом запуске загрузите Three.js; сохранённая копия работает без интернета игры.'
     : category === 'tests' ? 'Тест работы библиотек на телефоне и компьютере: FPS, касания и нагрузка. При первом запуске можно скачать библиотеки и проверить их встраивание при сохранении.'
     : category === 'media' ? 'Откройте копию или раскройте задание. На карточках указано, что работает без сети. Если нужна библиотека, загрузите её заранее и выберите встраивание при сохранении.'

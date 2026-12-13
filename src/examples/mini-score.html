@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Счёт и очки</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    font: 16px/1.45 system-ui, sans-serif; color: #17283e; background: #f3f6fc }
+  main { width: min(94%, 420px); padding: 18px; text-align: center;
+    background: white; border-radius: 24px; box-shadow: 0 12px 48px #23395114 }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 10px 0; color: #475b75 }
+  button { padding: 12px 18px; min-height: 48px; color: white; background: #29604b;
+    border: 0; border-radius: 14px; cursor: pointer; font: bold 16px system-ui }
+  button:active { transform: scale(.96) }
+  button:focus-visible { outline: 3px solid #ef8c20; outline-offset: 3px }
+  output { display: block; font-size: 56px; font-weight: 800 }
+  #star { width: 108px; height: 108px; border-radius: 50%; background: #ffcd55;
+    color: #563305; font-size: 42px; box-shadow: inset 0 -7px #ea9823 }
+  @media (max-height: 300px) {
+    main { padding: 8px }
+    h1, main > p:not([role]) { display: none }
+    p { margin: 2px 0 }
+    #star { width: 60px; height: 60px; min-height: 0; font-size: 24px; padding: 0 }
+    output { font-size: 32px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Счёт и очки</h1>
+  <p>Нажимайте на звезду</p>
+  <button id="star" aria-label="Заработать очки">★</button>
+  <output id="score">0</output>
+  <button id="reset">Начать заново</button>
+</main>
+<script>
+const points = 5; // очков за одну звезду
+let score = 0;
+const star = document.querySelector('#star');
+function showScore() {
+  document.querySelector('#score').textContent = score;
+}
+star.onclick = () => {
+  score += points;
+  showScore();
+};
+document.querySelector('#reset').onclick = () => {
+  score = 0;
+  showScore();
+};
+</script>
+</body>
+</html>

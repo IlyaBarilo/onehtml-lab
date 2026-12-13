@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Свайпы</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    font: 16px/1.45 system-ui, sans-serif; color: #17283e; background: #f3f6fc }
+  main { width: min(94%, 420px); padding: 18px; text-align: center;
+    background: white; border-radius: 24px; box-shadow: 0 12px 48px #23395114 }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 10px 0; color: #475b75 }
+  button { padding: 12px 18px; min-height: 48px; color: white; background: #364d86;
+    border: 0; border-radius: 14px; cursor: pointer; font: bold 16px system-ui }
+  button:active { transform: scale(.96) }
+  button:focus-visible { outline: 3px solid #ef8c20; outline-offset: 3px }
+  #card { display: grid; place-items: center; height: 150px; border-radius: 20px;
+    touch-action: pan-y; user-select: none; cursor: grab; margin: 12px 0;
+    font-weight: bold; font-size: 24px; color: white; background: #315dc6 }
+  #card[data-slide="1"] { background: #08736b }
+  #card[data-slide="2"] { background: #a63b61 }
+  output { margin: 0 18px }
+  @media (max-height: 300px) {
+    main { padding: 8px }
+    h1, main > p:not([role]) { display: none }
+    p { margin: 2px 0 }
+    #card { height: 96px; margin: 6px 0 }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Свайпы</h1>
+  <p>Проведите по карточке влево или вправо</p>
+  <div id="card" aria-live="polite"></div>
+  <button id="prev" aria-label="Назад">←</button>
+  <output id="number"></output>
+  <button id="next" aria-label="Вперёд">→</button>
+</main>
+<script>
+const threshold = 40; // минимальный путь в пикселях
+const slides = ['01 · Море', '02 · Лес', '03 · Закат'];
+const card = document.querySelector('#card');
+let index = 0;
+let start = null;
+
+function step(delta) {
+  index = (index + delta + slides.length) % slides.length;
+  card.dataset.slide = index;
+  card.textContent = slides[index];
+  document.querySelector('#number').textContent = (index + 1) + ' / ' + slides.length;
+}
+card.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  card.setPointerCapture(event.pointerId);
+  start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+};
+card.onpointerup = event => {
+  if (start?.id !== event.pointerId) return;
+  const dx = event.clientX - start.x;
+  const dy = event.clientY - start.y;
+  start = null;
+  if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+};
+card.onlostpointercapture = () => { start = null; };
+document.querySelector('#prev').onclick = () => step(-1);
+document.querySelector('#next').onclick = () => step(1);
+step(0);
+</script>
+</body>
+</html>

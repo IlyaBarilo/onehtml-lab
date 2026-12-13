@@ -244,7 +244,40 @@ function previewElementDescription(element) {
 // Runs before application listeners, in the opaque-origin frame only.
 function previewElementPicker(token, describe) {
   let enabled = false, generation = 0, selected = null, overlay = null, border = null, raf = 0, press = null;
-  const send = (type, element) => parent.postMessage({ type: 'onehtml-lab:' + type, token, generation, element }, '*');
+  const send = (type, element, rules) => parent.postMessage({ type: 'onehtml-lab:' + type, token, generation, element, rules }, '*');
+  // Match inside the running document. Do not copy declarations or computed
+  // values (which may contain media or user input) outside the frame.
+  function matchingRules(element) {
+    const matches = [], occurrences = new Map();
+    let remaining = 2000;
+    function visit(rules, index, active = true) {
+      for (const rule of rules) {
+        if (--remaining < 0 || matches.length >= 40) break;
+        if (rule.type === CSSRule.STYLE_RULE) {
+          const selector = rule.selectorText;
+          if (selector.length > 300) continue;
+          // Count inactive occurrences too, so identical selectors inside
+          // and outside media queries can be distinguished in the source.
+          const occurrence = occurrences.get(selector) || 0;
+          occurrences.set(selector, occurrence + 1);
+          if (active && element.matches(selector)) matches.push({ index, selector, occurrence });
+        } else if (rule.cssRules) {
+          const enabled = rule.type === CSSRule.MEDIA_RULE ? matchMedia(rule.conditionText).matches
+            : rule.type === CSSRule.SUPPORTS_RULE ? CSS.supports(rule.conditionText) : true;
+          visit(rule.cssRules, index, active && enabled);
+        }
+      }
+    }
+    const styles = document.querySelectorAll('style');
+    for (let i = 0; i < Math.min(styles.length, 100) && remaining > 0; i++) {
+      const sheet = styles[i].sheet;
+      occurrences.clear();
+      try {
+        if (sheet && !sheet.disabled && (!sheet.media.length || matchMedia(sheet.media.mediaText).matches)) visit(sheet.cssRules, i);
+      } catch { /* A stylesheet can be unavailable to the frame. */ }
+    }
+    return matches;
+  }
   const draw = () => {
     raf = 0;
     if (!enabled) return;
@@ -265,7 +298,7 @@ function previewElementPicker(token, describe) {
     if (!(target instanceof Element)) return;
     const element = target.closest('button,a,input,select,textarea,[role="button"],svg') || target;
     if (['html', 'head', 'script', 'style'].includes(element.localName) || element === overlay) return;
-    selected = element; send('picked', describe(element));
+    selected = element; send('picked', describe(element), matchingRules(element));
   };
   addEventListener('message', event => {
     const data = event.data;

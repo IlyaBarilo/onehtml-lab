@@ -23,8 +23,14 @@ const css = (await Promise.all(['styles.css', 'library-ui.css', 'panel-ui.css', 
   .map(name => readFile(join(root, 'src', name), 'utf8')))).join('\n')
   .replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[ \t]*([{}])[ \t]*|(;)[ \t]+/g,
     (token, brace, separator) => brace || separator || token);
-const files = ['format.js', 'vendor/codemirror.bundle.js', 'game-storage.js', 'library-bundle.js', 'p5-source.js', 'library-additions.js', 'library-modules.js', 'library-portable.js', 'media-models.js', 'media-assets.js', 'media-prompts.js', 'media-images.js', 'quality.js', 'sandbox.js', 'exporter.js', 'library-extract.js', 'draft.js', 'compare.js', 'comparison-game.js', 'workspace.js', 'syntax.js', 'editor.js', 'alternative-editor.js', 'desktop.js', 'readiness.js', 'diagnostics.js', 'library-preparation.js', 'library-ui.js', 'panel-ui.js', 'ai-profiles.js', 'ai-prompts.js', 'ai-session.js', 'preview-picker.js', 'example-lessons.js', 'code-guide.js', 'app.js'];
+const files = ['format.js', 'vendor/codemirror.bundle.js', 'game-storage.js', 'library-bundle.js', 'p5-source.js', 'library-additions.js', 'library-modules.js', 'library-portable.js', 'media-models.js', 'media-assets.js', 'media-prompts.js', 'media-images.js', 'quality.js', 'sandbox.js', 'exporter.js', 'library-extract.js', 'draft.js', 'compare.js', 'comparison-game.js', 'workspace.js', 'syntax.js', 'editor.js', 'alternative-editor.js', 'desktop.js', 'readiness.js', 'diagnostics.js', 'library-preparation.js', 'library-ui.js', 'panel-ui.js', 'ai-profiles.js', 'ai-prompts.js', 'ai-session.js', 'preview-picker.js', 'learning.js', 'example-lessons.js', 'code-guide.js', 'app.js'];
 const exampleFiles = [
+  { id: 'mini-timer', category: 'mini', platform: 'all', title: 'Таймер', description: 'Обратный отсчёт, пауза и сброс.' },
+  { id: 'mini-score', category: 'mini', platform: 'all', title: 'Счёт и очки', description: 'Зарабатывайте очки нажатием на звезду.' },
+  { id: 'mini-drag', category: 'mini', platform: 'all', title: 'Перетаскивание', description: 'Двигайте фишку по полю и следите за координатами.' },
+  { id: 'mini-motion', category: 'mini', platform: 'all', title: 'Анимация', description: 'Управляйте движением спутника по орбите.' },
+  { id: 'mini-sound', category: 'mini', platform: 'all', title: 'Звук', description: 'Меняйте высоту ноты и время её звучания.' },
+  { id: 'mini-swipe', category: 'mini', platform: 'all', title: 'Свайпы', description: 'Листайте карточки жестом или кнопками.' },
   { id: 'catch-circle', platform: 'mobile', title: 'Поймай круг', description: 'Касайтесь цели на всём экране.' },
   { id: 'memory', platform: 'mobile', title: 'Найди пару', description: 'Открывайте пары касанием карточек.' },
   { id: 'reaction', platform: 'mobile', title: 'Проверь реакцию', description: 'Коснитесь экрана после смены цвета.' },
