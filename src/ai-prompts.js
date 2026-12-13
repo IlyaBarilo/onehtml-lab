@@ -112,7 +112,11 @@ function aiPromptSnapshot() {
 }
 
 function aiCheckBaseline() {
-  return historyState.entries.includes(aiComparisonEntry) ? aiComparisonEntry : latestHistory();
+  return aiHasComparison() ? aiComparisonEntry : latestHistory();
+}
+
+function aiHasComparison() {
+  return historyState.entries.includes(aiComparisonEntry) || historyState.checkpoints.includes(aiComparisonEntry);
 }
 
 function aiChangesText(before, after) {
@@ -283,7 +287,7 @@ function updateAiControls() {
   context.textContent = snapshot.mode === 'explain'
     ? snapshot.selection ? `Выделено: ${formatSymbolCount(symbolCount(snapshot.selection))}. Запрос также включает контекст текущего кода.` : 'Без выделения: запрос объяснит весь текущий документ.'
     : snapshot.pastCode === null ? 'Проверяется текущий код без сравнения с прошлой версией.'
-    : `Сравнение с ${historyState.entries.includes(aiComparisonEntry) ? 'выбранной' : 'последней прошлой'} версией: ${snapshot.pastDate}. Другую версию можно выбрать кнопкой сравнения в истории.`;
+    : `Сравнение с ${aiHasComparison() ? 'выбранной' : 'последней прошлой'} версией: ${snapshot.pastDate}. Другую версию можно выбрать кнопкой сравнения в истории.`;
   if (sameAiSnapshot(aiSnapshot, snapshot)) return;
   aiSnapshot = snapshot;
   aiResult = null;

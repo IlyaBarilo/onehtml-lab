@@ -1,6 +1,6 @@
 // Token-level diff keeps short code changes readable without treating HTML as markup.
 function codeTokens(code) {
-  return code.match(/\r\n|\r|\n|[^\S\r\n]+|[A-Za-z0-9_\u0400-\u04FF]+|[^\r\n]/g) || [];
+  return code.match(/\r\n|\r|\n|[^\S\r\n]+|[A-Za-z0-9_\u0400-\u04FF]+|[^\r\n]/gu) || [];
 }
 
 function codeDiff(before, after) {
@@ -25,17 +25,22 @@ function codeDiff(before, after) {
   append('same', oldTokens.slice(0, start).join(''));
   const oldMiddle = oldTokens.slice(start, oldEnd);
   const newMiddle = newTokens.slice(start, newEnd);
+  const maxDistance = 800;
   if (!oldMiddle.length) append('added', newMiddle.join(''));
   else if (!newMiddle.length) append('removed', oldMiddle.join(''));
-  else {
+  else if (Math.abs(oldMiddle.length - newMiddle.length) > maxDistance) {
+    // Even the shortest edit path exceeds the search budget.
+    append('removed', oldMiddle.join(''));
+    append('added', newMiddle.join(''));
+  } else {
     const length = oldMiddle.length + newMiddle.length;
     let frontier = new Map([[1, 0]]);
     const trace = [];
     let completed = false;
     // A completely different large game can be shown as one replacement.
-    const limit = Math.min(length, 800);
+    const limit = Math.min(length, maxDistance);
     for (let depth = 0; depth <= limit && !completed; depth++) {
-      trace.push(new Map(frontier));
+      trace.push(frontier);
       const next = new Map();
       for (let diagonal = -depth; diagonal <= depth; diagonal += 2) {
         const down = diagonal === -depth || (diagonal !== depth &&

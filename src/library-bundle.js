@@ -462,7 +462,7 @@ async function resolvedLibraryMatches(code) {
 
 function packageFilename(value) {
   let name = value.normalize('NFC').replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_').replace(/[. ]+$/g, '');
-  const extension = /\.(?:html|js)$/i.exec(name)?.[0] || '';
+  const extension = /\.(?:html?|js)$/i.exec(name)?.[0] || '';
   if (Array.from(name).length > 160) name = Array.from(name).slice(0, 160 - extension.length).join('') + extension;
   if (!name || name === '.' || name === '..') name = 'library.js';
   if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = '_' + name;

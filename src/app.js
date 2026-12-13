@@ -27,6 +27,9 @@ const conversionLoad = document.querySelector('#library-convert-load');
 const historyView = document.querySelector('#history-view');
 const historyList = document.querySelector('#history-list');
 const currentHistory = document.querySelector('#history-current');
+const checkpointDialog = document.querySelector('#checkpoint-dialog');
+const checkpointCreate = document.querySelector('#checkpoint-create');
+const checkpointList = document.querySelector('#checkpoint-list');
 const comparison = document.querySelector('#comparison');
 const comparisonSource = document.querySelector('#comparison-source');
 const comparisonTotal = document.querySelector('#comparison-total');
@@ -37,6 +40,7 @@ const comparisonScrollbarThumb = document.querySelector('#comparison-scrollbar-t
 const diffContent = document.querySelector('#diff-content');
 const importFile = document.querySelector('#import-file');
 const draftStatus = document.querySelector('#draft-status');
+const draftWarning = document.querySelector('#draft-warning');
 const status = document.querySelector('#status');
 const networkStatus = document.querySelector('#network-status');
 const networkCountField = document.querySelector('#network-count');
@@ -88,7 +92,7 @@ let draftConflict = false;
 let draftSaveTimer;
 let draftRevision = 0;
 let draftQueue = Promise.resolve();
-let historyState = { entries: [], verifiedCode: null };
+let historyState = { entries: [], checkpoints: [], verifiedCode: null };
 let historyRevision = 0;
 let savedHistoryRevision = 0;
 let pendingNativePaste = null;
@@ -473,10 +477,9 @@ copyTextField.addEventListener('copy', event => {
 
 function loadExampleCopy(example) {
   if (running) stopPreview();
-  selectGameStorage(`example:${example.id}`);
-  setAiProject(example.category === 'media' ? 'application' : 'game');
   replaceOnNextPaste = false;
-  replaceCode(example.code, true);
+  replaceCode(example.code, true, false, { scope: `example:${example.id}`, filename: 'game.html' });
+  setAiProject(example.category === 'media' ? 'application' : 'game');
   inform(example.category === 'fix'
     ? `Игра «${example.title}» открыта. Запустите её и попробуйте исправить ошибки.`
     : example.category === 'tests' ? `Тест «${example.title}» открыт. Запустите его для проверки библиотек, FPS и касаний.`
@@ -637,15 +640,26 @@ function persistHistory() {
   scheduleDraftSave();
 }
 
-function archiveCode(before, after) {
-  if (before === after) return;
+function currentDraftContext() {
+  return { scope: gameStorageScope, filename: currentFilename };
+}
+
+function sameDraftContext(context) {
+  return context.scope === gameStorageScope && context.filename === currentFilename;
+}
+
+function captureVersion(code) {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    code, context: currentDraftContext(), createdAt: Date.now(),
+    verified: historyState.verifiedCode === code
+  };
+}
+
+function archiveCode(before, after, nextContext = null) {
+  if (before === after && (!nextContext || sameDraftContext(nextContext))) return;
   if (before) {
-    historyState.entries.unshift({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      code: before,
-      createdAt: Date.now(),
-      verified: historyState.verifiedCode === before
-    });
+    historyState.entries.unshift(captureVersion(before));
     historyState.entries.length = Math.min(historyState.entries.length, 20);
   }
   historyState.verifiedCode = null;
@@ -689,6 +703,7 @@ function historyIcon(kind) {
   const paths = {
     delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7',
     restore: 'M4 8V4m0 4h4M4 8a8 8 0 1 1-1 6M12 7v5l3 2',
+    rename: 'M4 16 16 4l4 4L8 20H4zM13 7l4 4',
     check: 'M4 12l5 5L20 6'
   };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -716,10 +731,20 @@ function historyAction(kind, label, click) {
   return button;
 }
 
-function historyMetrics(before, after) {
+// Entries are immutable. Recalculate only the changed pair when a neighbour
+// is removed or aged out. Weak keys let discarded snapshots be collected.
+const historyCounts = new WeakMap();
+const historySizes = new WeakMap();
+let currentMeasurement = null;
+
+function historyMetrics(entry, older) {
   const metrics = document.createElement('div');
   metrics.className = 'history-metrics';
-  const changes = changedSymbols(before, after);
+  let changes = historyCounts.get(entry);
+  if (!changes || changes.olderId !== older?.id) {
+    changes = { olderId: older?.id, ...changedSymbols(older?.code ?? '', entry.code) };
+    historyCounts.set(entry, changes);
+  }
   for (const [kind, amount, label] of [['added', changes.added, 'Добавлено'], ['removed', changes.removed, 'Удалено']]) {
     if (amount === 0) continue;
     const metric = document.createElement('span');
@@ -759,12 +784,13 @@ function historyTime(timestamp, current = false, migrated = false) {
   return time;
 }
 
-function historyMeta(time, source) {
+function historyMeta(time, entry) {
   const meta = document.createElement('div');
   meta.className = 'history-meta';
   const size = document.createElement('span');
   size.className = 'history-size';
-  const bytes = new TextEncoder().encode(source).length;
+  if (!historySizes.has(entry)) historySizes.set(entry, new TextEncoder().encode(entry.code).length);
+  const bytes = historySizes.get(entry);
   size.textContent = `${formatUIInteger(bytes)} байт`;
   size.setAttribute('aria-label', `Размер HTML в UTF-8: ${formatUIInteger(bytes)} байт`);
   size.title = size.getAttribute('aria-label');
@@ -932,13 +958,53 @@ function openHistory() {
   updateControls();
 }
 
+async function editCheckpoint(entry = null, remove = false) {
+  if (!historyOpen || modeBusy || (!entry && !codeField.value.trim())) return;
+  const name = document.querySelector('#checkpoint-name');
+  document.querySelector('#checkpoint-title').textContent = remove ? 'Удалить контрольную версию?' :
+    entry ? 'Переименовать версию' : 'Контрольная версия';
+  document.querySelector('#checkpoint-confirm').textContent = remove ? 'Удалить' : entry ? 'Переименовать' : 'Закрепить';
+  document.querySelector('#checkpoint-note').textContent = remove ? `Версия «${entry.name}» будет удалена. Текущий код останется в редакторе.` :
+    !draftAvailable || draftConflict || !draftWarning.hidden ? 'Автосохранение недоступно. Изменения могут остаться только в этой вкладке.' :
+    'Копия кода останется в браузере, даже когда обновятся все 20 записей автоматической истории.';
+  document.querySelector('#checkpoint-label').hidden = remove;
+  name.disabled = remove;
+  name.value = entry?.name ?? '';
+  const choice = chooseDialog(checkpointDialog);
+  if (!remove) { name.focus(); name.select(); }
+  if (await choice !== 'confirm' || !historyOpen) return;
+  const label = name.value.trim();
+  if (!remove && !label) return;
+  const list = historyState.checkpoints;
+  if (!entry) {
+    list.unshift({ ...captureVersion(codeField.value), name: label });
+    document.querySelector('#history-body').scrollTop = 0;
+  } else {
+    const index = list.indexOf(entry);
+    if (index < 0) return;
+    if (remove) list.splice(index, 1);
+    else list[index] = { ...entry, name: label };
+    if (aiComparisonEntry === entry) aiComparisonEntry = remove ? null : list[index];
+  }
+  persistHistory();
+  renderHistory();
+  updateControls();
+  const target = remove ? null : checkpointList.children[entry ? list.findIndex(item => item.id === entry.id) : 0];
+  (target?.querySelector('.checkpoint-name') || checkpointCreate).focus({ preventScroll: true });
+}
+
+checkpointCreate.addEventListener('click', () => editCheckpoint());
+document.querySelector('#checkpoint-cancel').addEventListener('click', () => checkpointDialog.close('cancel'));
+
 function renderHistory() {
   const latest = latestHistory();
   const currentVerified = historyState.verifiedCode === codeField.value;
   currentHistory.classList.toggle('is-verified', currentVerified);
   currentHistory.replaceChildren();
   const currentTime = historyTime(null, true);
-  currentHistory.append(historyMeta(currentTime, codeField.value), historyMetrics(latest?.code ?? '', codeField.value));
+  if (!currentMeasurement) currentMeasurement = { code: codeField.value };
+  currentHistory.append(historyMeta(currentTime, currentMeasurement), historyMetrics(currentMeasurement, latest));
+  checkpointCreate.disabled = !codeField.value.trim();
   const currentActions = document.createElement('div');
   currentActions.className = 'history-entry-actions';
   const compare = historyAction(null, 'Сравнить с последней прошлой версией', () => {
@@ -955,49 +1021,66 @@ function renderHistory() {
   verified.setAttribute('aria-pressed', String(currentVerified));
   currentActions.append(compare, verified);
   currentHistory.append(currentActions);
+  document.querySelector('#checkpoint-section').hidden = !historyState.checkpoints.length;
+  checkpointList.replaceChildren();
+  historyState.checkpoints.forEach(entry => {
+    const rename = historyAction('rename', `Переименовать версию «${entry.name}»`, () => editCheckpoint(entry));
+    rename.className = 'checkpoint-name';
+    const label = document.createElement('span');
+    label.textContent = entry.name;
+    rename.prepend(label);
+    checkpointList.append(historyRow(entry, rename, () => editCheckpoint(entry, true)));
+  });
   historyList.replaceChildren();
   historyState.entries.forEach((entry, index) => {
-    const row = document.createElement('li');
-    row.className = 'history-row history-entry';
-    row.classList.toggle('is-verified', entry.verified);
-    const time = historyTime(entry.createdAt, false, entry.migrated);
-    if (entry.verified) {
-      time.querySelector('.history-clock').append(' ✓');
-      time.setAttribute('aria-label', `${time.getAttribute('aria-label')}, верная версия`);
-    }
-    const older = historyState.entries[index + 1];
-    row.append(historyMeta(time, entry.code), historyMetrics(older?.code ?? '', entry.code));
-    const actions = document.createElement('div');
-    actions.className = 'history-entry-actions';
-    const compareEntry = historyAction(null, 'Сравнить эту версию с текущей', () => {
-      if (running || modeBusy) return;
-      closeHistory();
-      openComparison(entry);
-    });
-    compareEntry.append(compareButton.querySelector('svg').cloneNode(true));
-    compareEntry.disabled = entry.code === codeField.value;
-    const remove = historyAction('delete', 'Удалить версию', () => {
+    const metrics = historyMetrics(entry, historyState.entries[index + 1]);
+    historyList.append(historyRow(entry, metrics, () => {
       historyState.entries.splice(index, 1);
       persistHistory();
       renderHistory();
       updateControls();
-    });
-    const restore = historyAction('restore', 'Вернуть версию', async () => {
-      if (running || modeBusy) return;
-      const current = codeField.value;
-      closeHistory();
-      if (!await confirmReplacement(entry.code) || codeField.value !== current) return;
-      replaceCode(entry.code, true);
-      historyState.verifiedCode = entry.verified ? entry.code : null;
-      persistHistory();
-      inform('Версия восстановлена. Предыдущий текущий код сохранён в истории.');
-    });
-    restore.disabled = entry.code === codeField.value;
-    actions.append(compareEntry, remove, restore);
-    row.append(actions);
-    historyList.append(row);
+    }));
   });
   document.querySelector('#history-empty').hidden = historyState.entries.length > 0;
+}
+
+function historyRow(entry, content, onRemove) {
+  const row = document.createElement('li');
+  row.className = entry.name ? 'history-row checkpoint-row' : 'history-row history-entry';
+  row.classList.toggle('is-verified', entry.verified);
+  const time = historyTime(entry.createdAt, false, entry.migrated);
+  if (entry.verified) {
+    time.querySelector('.history-clock').append(' ✓');
+    time.setAttribute('aria-label', `${time.getAttribute('aria-label')}, верная версия`);
+  }
+  row.append(historyMeta(time, entry), content);
+  const actions = document.createElement('div');
+  actions.className = 'history-entry-actions';
+  const compareEntry = historyAction(null, 'Сравнить эту версию с текущей', () => {
+    if (running || modeBusy) return;
+    closeHistory();
+    openComparison(entry);
+  });
+  compareEntry.append(compareButton.querySelector('svg').cloneNode(true));
+  compareEntry.disabled = entry.code === codeField.value;
+  const remove = historyAction('delete', entry.name ? 'Удалить контрольную версию' : 'Удалить версию', onRemove);
+  const context = draftContext(entry.context);
+  const restore = historyAction('restore', 'Вернуть версию', async () => {
+    if (running || modeBusy) return;
+    const current = codeField.value;
+    closeHistory();
+    if (!await confirmReplacement(entry.code, context) || codeField.value !== current) return;
+    replaceCode(entry.code, true, false, context);
+    const example = examples.find(item => context.scope === `example:${item.id}`);
+    if (example) setAiProject(example.category === 'media' ? 'application' : 'game');
+    historyState.verifiedCode = entry.verified ? entry.code : null;
+    persistHistory();
+    inform('Версия восстановлена. Предыдущий текущий код сохранён в истории.');
+  });
+  restore.disabled = entry.code === codeField.value && sameDraftContext(context);
+  actions.append(compareEntry, remove, restore);
+  row.append(actions);
+  return row;
 }
 
 function closeComparison() {
@@ -1080,8 +1163,6 @@ function openComparison(baseline = latestHistory()) {
   closeWorkspacePanels(false);
   closeLibraryExtraction();
   clearComparisonEditor();
-  const versionDate = formatVersionDate(baseline.createdAt);
-  comparisonSource.textContent = `Текущий код и версия ${versionDate.date} ${versionDate.time}`;
   comparisonParts = codeDiff(baseline.code, codeField.value);
   comparisonCompact = true;
   comparisonExpanded.clear();
@@ -1174,13 +1255,14 @@ function saveDraftNow(continueHere = false) {
   clearTimeout(draftSaveTimer);
   draftSaveTimer = undefined;
   const code = codeField.value;
-  const history = { entries: historyState.entries.map(entry => ({ ...entry })), verifiedCode: historyState.verifiedCode };
+  const context = currentDraftContext();
+  const history = { entries: historyState.entries.slice(), checkpoints: historyState.checkpoints.slice(), verifiedCode: historyState.verifiedCode };
   const historyVersion = historyRevision;
   const revision = ++draftRevision;
   setDraftStatus('Сохранение…');
   const operation = draftQueue.catch(() => {}).then(() => {
     if (draftConflict && !continueHere) throw Object.assign(new Error('Draft conflict'), { name: 'DraftConflictError' });
-    return writeDraftSnapshot(code, history, continueHere, historyVersion !== savedHistoryRevision);
+    return writeDraftSnapshot(code, context, history, continueHere, historyVersion !== savedHistoryRevision);
   });
   draftQueue = operation;
   operation.then(
@@ -1191,6 +1273,7 @@ function saveDraftNow(continueHere = false) {
         draftConflict = false;
         document.querySelector('#draft-conflict').hidden = true;
       }
+      draftWarning.hidden = true;
       if (revision === draftRevision) setDraftStatus('Сохранено');
     },
     error => {
@@ -1204,7 +1287,8 @@ function saveDraftNow(continueHere = false) {
       }
       if (revision === draftRevision) {
         setDraftStatus('Не сохранено', true);
-        inform('Черновик не сохранён. Сохраните код HTML-файлом.', true, true);
+        draftWarning.textContent = 'Черновик не сохранён. Сохраните код HTML-файлом.';
+        draftWarning.hidden = false;
       }
     }
   );
@@ -1212,6 +1296,7 @@ function saveDraftNow(continueHere = false) {
 }
 
 function scheduleDraftSave() {
+  if (currentMeasurement && currentMeasurement.code !== codeField.value) currentMeasurement = null;
   if (!draftAvailable || draftConflict) return;
   clearTimeout(draftSaveTimer);
   draftRevision += 1;
@@ -1246,23 +1331,27 @@ function chooseDialog(dialog) {
   });
 }
 
-async function confirmReplacement(nextCode) {
-  if (!expertMode || !codeField.value || codeField.value === nextCode) return true;
+async function confirmReplacement(nextCode, nextContext = null) {
+  if (!expertMode || !codeField.value || (codeField.value === nextCode && (!nextContext || sameDraftContext(nextContext)))) return true;
   return await chooseDialog(replaceDialog) === 'replace';
 }
 
-function replaceCode(code, archive = false, fromPrompt = false) {
+function replaceCode(code, archive = false, fromPrompt = false, nextContext = null) {
   if (fromPrompt) code = bindPromptMedia(code);
   closeWorkspacePanels(false);
   closeLibraryExtraction();
   closeHistory();
-  if (archive) archiveCode(codeField.value, code);
+  if (archive) archiveCode(codeField.value, code, nextContext);
   else if (codeField.value !== code && historyState.verifiedCode !== null) {
     historyState.verifiedCode = null;
     persistHistory();
   }
   closeComparison();
   clearRuntimeError();
+  if (nextContext) {
+    selectGameStorage(nextContext.scope);
+    currentFilename = nextContext.filename;
+  }
   codeField.value = code;
   resetCodeEdits();
   codeField.scrollTop = 0;
@@ -1386,24 +1475,25 @@ codeField.addEventListener('input', event => {
 });
 // Native paste is intentionally left to the textarea and the browser. It
 // respects the selection/caret unless the Paste button requested replacement.
-codeField.addEventListener('paste', event => {
-  if (!replaceOnNextPaste) {
+function handleCodePaste(event) {
+  const text = replaceOnNextPaste ? event.clipboardData?.getData('text/plain') : undefined;
+  replaceOnNextPaste = false;
+  if (typeof text !== 'string') {
     pendingNativePaste = codeField.value;
     setTimeout(() => { pendingNativePaste = null; }, 0);
-    return;
+    return false;
   }
-  replaceOnNextPaste = false;
-  const text = event.clipboardData?.getData('text/plain');
-  if (typeof text !== 'string') return; // Let the browser insert into the selection.
   event.preventDefault();
   if (!text.trim()) {
     inform('В буфере обмена нет текста. Сначала скопируйте HTML-код.');
-    return;
+    return true;
   }
   replaceCode(text, true, true);
   inform('Код вставлен. Можно запускать.');
   promptMediaNotice();
-});
+  return true;
+}
+codeField.addEventListener('paste', handleCodePaste);
 pasteButton.addEventListener('click', async () => {
   const previous = codeField.value;
   if (!navigator.clipboard?.readText) {
@@ -1560,19 +1650,27 @@ async function restoreStartupDraft() {
   updateControls();
   let timer;
   try {
-    const [saved, state, previous] = await Promise.race([
+    const [saved, state, previous, context] = await Promise.race([
       readDraftSnapshot(),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('draft-timeout')), 4000); })
     ]);
     draftAvailable = true;
-    if (saved !== null) codeField.value = saved;
+    if (typeof saved === 'string') {
+      const restored = draftContext(context ?? { scope: storedGameScope() });
+      selectGameStorage(restored.scope);
+      currentFilename = restored.filename;
+      codeField.value = saved;
+      if (!context) scheduleDraftSave();
+    }
     if (state && Array.isArray(state.entries)) {
       const migratedAt = Date.now();
       const hasMissingTime = state.entries.some(entry => entry && !Number.isFinite(entry.createdAt));
       historyState = {
-        entries: state.entries.filter(entry => entry && typeof entry.code === 'string' && typeof entry.id === 'string').slice(0, 20).map(entry => ({
+        checkpoints: draftCheckpoints(state),
+        entries: draftVersions(state.entries).slice(0, 20).map(entry => ({
           id: entry.id,
           code: entry.code,
+          context: draftContext(entry.context),
           createdAt: Number.isFinite(entry.createdAt) ? entry.createdAt : migratedAt,
           migrated: entry.migrated === true || !Number.isFinite(entry.createdAt),
           verified: entry.verified === true
@@ -1584,11 +1682,12 @@ async function restoreStartupDraft() {
       historyState.entries = [{ id: 'legacy-previous', code: previous, createdAt: Date.now(), migrated: true, verified: false }];
       persistHistory();
     }
-    setDraftStatus('Сохранено');
+    if (!draftSaveTimer) setDraftStatus('Сохранено');
   } catch {
     draftAvailable = false;
     setDraftStatus('Не сохраняется', true);
-    inform('Автосохранение недоступно. Сохраните код HTML-файлом.', true, true);
+    draftWarning.textContent = 'Автосохранение недоступно. Сохраните код HTML-файлом.';
+    draftWarning.hidden = false;
   } finally {
     clearTimeout(timer);
     await loadLibraryCache();
@@ -1633,11 +1732,11 @@ importFile.addEventListener('change', async () => {
   try {
     const code = await file.text();
     if (!expertMode) return;
-    if (!await confirmReplacement(code)) return;
+    const context = { scope: `file:${file.name.slice(0, 170)}`, filename: htmlFilename(file.name) };
+    if (!await confirmReplacement(code, context)) return;
     if (running) stopPreview();
-    selectGameStorage(`file:${file.name.slice(0, 170)}`);
     replaceOnNextPaste = false;
-    replaceCode(code, true, true);
+    replaceCode(code, true, true, context);
     inform('HTML-файл открыт в редакторе.');
     promptMediaNotice();
   } catch {
@@ -1736,7 +1835,7 @@ saveButton.addEventListener('click', async () => {
   document.querySelector('#save-media-options').hidden = !mediaRefs.length && !scanMedia(code).reason;
   mediaField.disabled = !mediaRefs.some(ref => ref.entry);
   mediaField.checked = !mediaField.disabled;
-  filenameField.value = 'game.html';
+  filenameField.value = currentFilename;
   void updateSaveMediaDescription();
   showWorkspacePanel(saveDialog);
   filenameField.focus();
@@ -1753,7 +1852,7 @@ document.querySelector('#clear-form').addEventListener('submit', event => {
   event.preventDefault();
   if (running) return;
   clearDialog.close();
-  replaceCode('');
+  replaceCode('', false, false, { scope: 'workspace', filename: 'game.html' });
   replaceOnNextPaste = false;
   inform('Код очищен.');
 });
@@ -1829,10 +1928,10 @@ document.querySelector('#save-form').addEventListener('submit', async event => {
     if (separate) {
       showSaveFiles(prepared.files);
       downloadGameFiles(prepared.files);
-      currentFilename = prepared.files[0].name;
+      rememberSavedFilename(prepared.files[0].name);
     } else {
       downloadHtml(prepared.html, filename);
-      currentFilename = filename;
+      rememberSavedFilename(filename);
       closeWorkspacePanel();
       inform('Файл передан браузеру для сохранения.');
       mediaPreparationWarning(prepared);
@@ -1844,6 +1943,12 @@ document.querySelector('#save-form').addEventListener('submit', async event => {
     confirmSaveButton.disabled = false;
   }
 });
+function rememberSavedFilename(filename) {
+  if (currentFilename === filename) return;
+  currentFilename = filename;
+  scheduleDraftSave();
+}
+
 initAiPrompts();
 initPreviewPicker();
 initCodeEditor();

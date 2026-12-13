@@ -256,9 +256,28 @@
 .history-view button.history-action:hover, .history-view button.history-action[aria-pressed=true] { background:var(--lib-selected); color:var(--lib-blue); }
 .history-view .history-empty { margin:20px 12px; font-size:16px; color:var(--lib-muted); }
 .history-view .history-help { font-size:14px; }
+.history-view #checkpoint-create { padding-inline:9px; font-size:15px; }
+#checkpoint-section h3 { margin:0; padding:9px 12px; background:var(--lib-bg); font-size:14px; color:var(--lib-muted); }
+.history-view .checkpoint-name { display:flex; align-items:center; gap:6px; min-width:0; text-align:left; overflow-wrap:anywhere; }
+.history-view button.checkpoint-name { padding:4px; background:transparent; font-size:15px; }
+.history-view .checkpoint-name svg { width:17px; height:17px; }
+#checkpoint-name { display:block; width:100%; min-height:44px; margin:6px 0 12px; padding:8px; border:1px solid var(--lib-line); border-radius:8px; color:var(--lib-text); background:var(--lib-bg); font:inherit; font-size:16px; }
+#checkpoint-note { overflow-wrap:anywhere; }
+@media(max-width:600px) {
+ .history-view.panel-ui .history-row.checkpoint-row { grid-template-columns:minmax(0,1fr) auto; gap:0 4px; }
+ .history-view .checkpoint-name { grid-column:1; grid-row:1; justify-self:start; }
+ .history-view .checkpoint-row .history-meta { grid-row:2; flex-direction:row; gap:4px; }
+ .history-view .checkpoint-row .history-entry-actions { grid-column:2; grid-row:1 / span 2; }
+ .history-view .checkpoint-row .history-time { flex-direction:row; flex-wrap:wrap; gap:4px; }
+}
+@media(max-width:360px) {
+ .history-view .history-heading h2 { font-size:16px; }
+ .history-view #checkpoint-create { padding-inline:6px; font-size:14px; }
+}
 .comparison.code-ui { background:var(--lib-bg); color:var(--lib-text); }
 .comparison.code-ui .comparison-heading { display:grid; grid-template-columns:minmax(0,1fr) 44px; grid-template-areas:"title close" "modes modes"; position:sticky; top:0; z-index:1; gap:4px 8px; padding:4px 12px; background:var(--lib-surface); }
 .comparison.code-ui .comparison-heading strong { align-self:center; min-width:0; font-size:17px; font-weight:600; line-height:1.4; color:var(--lib-text); }
+.comparison.code-ui:not(.is-game) #comparison-source { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
 .comparison.code-ui .comparison-heading > button { background:transparent; }
 .comparison.code-ui .comparison-modes { gap:4px; padding:4px; border-radius:10px; background:var(--lib-soft); }
 .comparison.code-ui .comparison-modes button { display:flex; align-items:center; justify-content:center; gap:6px; min-width:44px; flex:1; padding:7px 8px; background:transparent; color:var(--lib-muted); font-size:16px; }

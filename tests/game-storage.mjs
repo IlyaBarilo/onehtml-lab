@@ -107,6 +107,52 @@ document.querySelector('#result').textContent = String(localStorage.getItem('tem
           await page.locator('#run').click();
           await code.fill(game);
           await runAndRead(1);
+          await page.locator('#expert-toggle').click();
+          const confirm = () => page.locator('#replace-dialog button[value="replace"]').click();
+          const loadFile = async name => {
+            await page.locator('#import-file').setInputFiles({ name, mimeType: 'text/html', buffer: Buffer.from(game) });
+            await confirm();
+            await page.waitForFunction(() => document.querySelector('#status').textContent.includes('HTML-файл открыт'));
+            await page.waitForFunction(() => document.querySelector('#draft-status').textContent === 'Сохранено');
+          };
+          const checkName = async expected => {
+            await page.locator('#save').click();
+            await page.locator('#filename').waitFor();
+            assert.equal(await page.inputValue('#filename'), expected);
+            await page.locator('#cancel-save').click();
+          };
+          // Identical HTML can belong to different games. Keep both contexts.
+          await loadFile('Альфа.htm');
+          await runAndRead(1);
+          await runAndRead(2);
+          await loadFile('Бета.html');
+          await runAndRead(1);
+          await checkName('Бета.html');
+          await page.locator('#history-open').click();
+          await page.locator('.history-entry').first().getByRole('button', { name: 'Вернуть версию' }).click();
+          await confirm();
+          // Wait for the dialog close handler before checking the save status.
+          // Both files contain identical text and the previous save was complete.
+          await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Версия восстановлена'));
+          await checkName('Альфа.htm');
+          await page.waitForFunction(() => document.querySelector('#draft-status').textContent === 'Сохранено');
+          await page.reload();
+          await page.waitForFunction(() => !document.querySelector('#code').disabled);
+          await checkName('Альфа.htm');
+          await runAndRead(3);
+          for (const id of ['sound-panel', 'interactive-poster']) {
+            await page.locator('#examples-open').click();
+            await page.locator('[data-example-category="media"]').click();
+            await page.locator(`[data-example-id="${id}"] .example-open-copy`).click();
+            await confirm();
+          }
+          await page.locator('#history-open').click();
+          await page.locator('.history-entry').first().getByRole('button', { name: 'Вернуть версию' }).click();
+          await confirm();
+          await page.locator('#edit-open').click();
+          assert.match(await page.locator('#code-guide-list').innerText(), /Характеры звука/);
+          await page.locator('#edit-close').click();
+          await checkName('game.html');
           console.log(`${name} ${new URL(url).protocol}: isolated virtual storage, persistence and toggle passed.`);
         } finally {
           await context.close();

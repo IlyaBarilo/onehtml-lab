@@ -171,7 +171,7 @@ function createAlternativeEditor() {
         if (key !== 'z' && key !== 'y') return false;
         event.preventDefault(); undoCodeEdit(key === 'y' || event.shiftKey); return true;
       },
-      paste() { codeField.dispatchEvent(new Event('paste')); return false; },
+      paste(event) { return handleCodePaste(event); },
       focus() { if (expertMode) appElement.classList.add('editing-active'); return false; }
     }),
     cm.EditorView.updateListener.of(update => {
@@ -179,11 +179,13 @@ function createAlternativeEditor() {
       const selection = update.state.selection.main;
       if (update.docChanged) {
         const previous = update.startState.selection.main;
+        const pasted = update.transactions.some(t => t.isUserEvent('input.paste'));
+        if (pasted) pendingNativePaste = update.startState.doc.toString();
         editBefore = { start: previous.from, end: previous.to, direction: previous.anchor > previous.head ? 'backward' : 'forward' };
         alternativeBusy = true;
         codeField.value = update.state.doc.toString();
         codeField.setSelectionRange(selection.from, selection.to, selection.anchor > selection.head ? 'backward' : 'forward');
-        const eventType = update.transactions.some(t => t.isUserEvent('input.paste')) ? 'insertFromPaste'
+        const eventType = pasted ? 'insertFromPaste'
           : update.transactions.some(t => t.isUserEvent('delete.backward')) ? 'deleteContentBackward'
           : update.transactions.some(t => t.isUserEvent('delete.forward')) ? 'deleteContentForward'
           : update.transactions.some(t => t.isUserEvent('input.type.compose')) ? 'insertCompositionText' : 'insertText';

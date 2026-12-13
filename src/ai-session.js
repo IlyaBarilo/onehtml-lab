@@ -178,7 +178,7 @@ async function showAiPromptEntry(entry) {
     return;
   }
   const past = [];
-  for (const version of historyState.entries) if (await aiCodeHash(version.code) === entry.source.hash) { past.push(version); break; }
+  for (const version of [...historyState.entries, ...historyState.checkpoints]) if (await aiCodeHash(version.code) === entry.source.hash) { past.push(version); break; }
   if (revision !== aiSourceRevision || aiPromptSelected !== entry) return;
   source.textContent = past.length ? `Исходник запроса есть в истории кода: ${Object.values(formatVersionDate(past[0].createdAt)).join(' ')}.`
     : 'Запрос относится к другой версии. Его исходник не найден в текущем коде и истории.';

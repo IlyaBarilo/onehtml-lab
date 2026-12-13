@@ -197,9 +197,18 @@
       </div>
       <div id="comparison-scrollbar" class="comparison-scrollbar" role="scrollbar" aria-label="Прокрутка сравнения" aria-controls="comparison" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden><div id="comparison-scrollbar-thumb" class="comparison-scrollbar-thumb"></div></div>
       <section id="history-view" class="history-view panel-ui" aria-labelledby="history-title" hidden>
-        <div class="history-heading"><h2 id="history-title">История версий</h2><button id="history-close" type="button" aria-label="Закрыть историю" title="Закрыть историю" data-panel-icon="close"></button></div>
+        <div class="history-heading"><h2 id="history-title">История версий</h2>
+          <button id="checkpoint-create" type="button" aria-label="Закрепить контрольную версию" title="Закрепить контрольную версию">Закрепить</button>
+          <button id="history-close" type="button" aria-label="Закрыть историю" title="Закрыть историю" data-panel-icon="close"></button>
+        </div>
         <div id="history-current" class="history-row history-current-row"></div>
-        <div id="history-body" class="panel-body"><p id="history-empty" class="history-empty" hidden>Прошлых версий пока нет.</p>
+        <div id="history-body" class="panel-body">
+          <div id="checkpoint-section" hidden>
+            <h3>Контрольные версии</h3>
+            <ol id="checkpoint-list" class="history-list"></ol>
+            <h3>Автоматическая история</h3>
+          </div>
+          <p id="history-empty" class="history-empty" hidden>Прошлых версий пока нет.</p>
         <ol id="history-list" class="history-list"></ol></div><div class="panel-ui-footer"><span class="history-help">Сравнить · удалить · вернуть</span><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
       </section>
       <div id="preview" hidden></div>
@@ -225,6 +234,7 @@
         <div class="panel-heading"><h2 id="activity-title">Диагностика</h2><button id="activity-close" type="button" data-panel-icon="close" aria-label="Закрыть сообщения"></button></div>
         <div id="diagnostic-tabs" class="platform-tabs" role="group" aria-label="Раздел диагностики"><button type="button" class="platform-tab" data-diagnostic-tab="errors" aria-pressed="true">Ошибки</button><button type="button" class="platform-tab" data-diagnostic-tab="libraries" aria-pressed="false">Библиотеки</button><button type="button" class="platform-tab" data-diagnostic-tab="resources" aria-pressed="false">Ресурсы</button><button type="button" class="platform-tab" data-diagnostic-tab="speed" aria-pressed="false">Скорость</button><button type="button" class="platform-tab" data-diagnostic-tab="quality" aria-pressed="false">Проверка</button></div>
         <div class="panel-body activity-body">
+          <div id="draft-warning" class="runtime-error" role="status" hidden></div>
           <div id="draft-conflict" class="runtime-error" hidden><p>Черновик изменён в другой вкладке. Автосохранение здесь приостановлено; ваш код остаётся в редакторе. Можно сохранить его HTML-файлом или продолжить здесь: версия другой вкладки попадёт в историю.</p><button id="draft-continue" type="button">Продолжить здесь</button></div>
           <div id="library-request" class="library-request" role="group" aria-label="Загрузка библиотеки" hidden>
             <span id="library-request-text"></span>
@@ -318,6 +328,19 @@
       <div class="dialog-actions panel-ui-footer"><button id="cancel-save" type="button" data-panel-icon="back" aria-label="Отмена"></button><button id="save-send" type="button" data-panel-icon="share" aria-label="Отправить HTML-файл" disabled></button><button id="confirm-save" class="ai-primary" type="submit" data-ai-icon="open">Сохранить</button><button type="button" class="panel-ui-theme" data-panel-theme data-panel-icon="theme" aria-label="Переключить тему"></button></div>
     </form>
   </section>
+  <dialog class="panel-ui" id="checkpoint-dialog" aria-labelledby="checkpoint-title" aria-describedby="checkpoint-note">
+    <form method="dialog">
+      <h2 id="checkpoint-title">Контрольная версия</h2>
+      <label id="checkpoint-label">Название версии
+        <input id="checkpoint-name" maxlength="80" required pattern=".*\S.*" autocomplete="off" placeholder="Например, до правок ИИ">
+      </label>
+      <p class="dialog-copy" id="checkpoint-note"></p>
+      <div class="dialog-actions">
+        <button type="button" id="checkpoint-cancel">Отмена</button>
+        <button class="primary" type="submit" value="confirm" id="checkpoint-confirm">Закрепить</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="panel-ui" id="clear-dialog" aria-labelledby="clear-title">
     <form id="clear-form">
       <h2 id="clear-title">Очистить код?</h2>

@@ -25,6 +25,7 @@ function resetComparisonGame(baseline = null) {
   stopComparisonGame();
   comparisonSession = baseline ? {
     current: codeField.value, past: baseline.code,
+    name: baseline.name || '',
     date: Object.values(formatVersionDate(baseline.createdAt)).join(' '),
     stores: { current: new Map(), past: new Map() }
   } : null;
@@ -47,7 +48,11 @@ function updateComparisonGameUI() {
   document.querySelector('#comparison-current').setAttribute('aria-pressed', String(comparisonSide === 'current'));
   document.querySelector('#comparison-past').setAttribute('aria-pressed', String(comparisonSide === 'past'));
   document.querySelector('#comparison-date').textContent = comparisonSession?.date || '';
-  if (comparisonSession) comparisonSource.textContent = comparisonGameMode ? 'Сравнение игр' : `Текущий код и версия ${comparisonSession.date}`;
+  if (comparisonSession) {
+    const { date, name } = comparisonSession;
+    comparisonSource.textContent = comparisonGameMode ? 'Сравнение игр' : `Текущий код и версия ${date}` + (name ? ` · ${name}` : '');
+    comparisonSource.title = comparisonSource.textContent;
+  }
   if (comparisonGameMode) {
     comparison.scrollTop = 0;
     comparison.classList.remove('has-custom-scrollbar');

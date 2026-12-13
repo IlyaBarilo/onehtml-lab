@@ -74,7 +74,7 @@
 .library-menu hr { border: 0; border-top: 1px solid var(--lib-line); margin: 7px; }
 .library-files-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .library-screen #diagnostic-confirm { flex: none; position: static; max-height: 180px; overflow: auto; border-radius: 0; margin: 0; }
-.library-screen .activity-body > :is(#draft-conflict, #library-request) { flex: none; max-height: 35%; overflow: auto; margin: 0; }
+.library-screen .activity-body > :is(#draft-conflict, #draft-warning, #library-request) { flex: none; max-height: 35%; overflow: auto; margin: 0; }
 .library-screen .activity-body > :is(#status, #network-status, #local-access-status) { flex: none; max-height: 70px; overflow: auto; margin: 0; }
 @media (max-width: 800px) {
   .library-browser-layout { grid-template-columns: minmax(0, 1fr); }

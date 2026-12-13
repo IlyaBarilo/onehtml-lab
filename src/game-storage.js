@@ -17,7 +17,7 @@ function storedGameScope() {
   }
 }
 
-let gameStorageScope = storedGameScope();
+let gameStorageScope = 'workspace';
 
 function readGameStorage(scope) {
   try {
@@ -46,8 +46,8 @@ function selectGameStorage(scope) {
   gameStorageScope = scope;
   gameStorageEntries = gameStorageScopes.get(scope) || readGameStorage(scope);
   gameStorageScopes.set(scope, gameStorageEntries);
-  try { localStorage.setItem(gameStorageScopeKey, scope); }
-  catch { gameStoragePersistent = false; }
+  // The active scope is committed with the draft. The localStorage key is
+  // read only when migrating a draft that predates the context record.
 }
 
 function gameStorageSnapshot() {

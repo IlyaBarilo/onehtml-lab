@@ -23,7 +23,7 @@ async function snapshot(page) {
     open.onsuccess = () => {
       const database = open.result;
       const transaction = database.transaction('drafts', 'readonly');
-      const requests = ['expert', 'history', 'revision'].map(key => transaction.objectStore('drafts').get(key));
+      const requests = ['expert', 'history', 'revision', 'context'].map(key => transaction.objectStore('drafts').get(key));
       transaction.oncomplete = () => { database.close(); resolve(requests.map(request => request.result)); };
     };
   }));
@@ -48,7 +48,15 @@ try {
           await edit(first, '<h1>Общая версия</h1>', editor); await saved(first);
           const second = await open();
           assert.equal(await second.locator('#code').inputValue(), '<h1>Общая версия</h1>');
-          await edit(first, '<h1>Первая вкладка</h1>', editor); await saved(first);
+          await first.locator('#import-file').setInputFiles({ name: 'first.html', mimeType: 'text/html', buffer: Buffer.from('<h1>Первая вкладка</h1>') });
+          await first.locator('#replace-dialog button[value="replace"]').click();
+          await first.locator('#history-open').click();
+          await first.locator('#checkpoint-create').click();
+          await first.locator('#checkpoint-name').fill('Из первой вкладки');
+          await first.locator('#checkpoint-confirm').click();
+          await first.locator('.checkpoint-row').waitFor();
+          await first.locator('#history-close').click();
+          await saved(first);
           const beforeConflict = await snapshot(first);
           await edit(second, '<h1>Вторая вкладка</h1>', editor);
           await second.waitForFunction(() => document.querySelector('#draft-status').textContent === 'Другая вкладка');
@@ -60,7 +68,9 @@ try {
           await second.locator('#draft-continue').click(); await saved(second);
           const chosen = await snapshot(second);
           assert.equal(chosen[0], '<h1>Продолжаю во второй</h1>');
-          assert(chosen[1].entries.some(entry => entry.code === '<h1>Первая вкладка</h1>'));
+          assert(chosen[1].entries.some(entry => entry.code === '<h1>Первая вкладка</h1>' && entry.context.filename === 'first.html'));
+          assert.equal(chosen[1].checkpoints[0].context.scope, 'file:first.html');
+          assert.equal(chosen[3].scope, 'workspace');
           assert.equal(await first.locator('#code').inputValue(), '<h1>Первая вкладка</h1>', 'Another tab must not silently replace the visible editor');
           await edit(first, '<h1>Старая вкладка ещё редактирует</h1>', editor);
           await first.waitForFunction(() => document.querySelector('#draft-status').textContent === 'Другая вкладка');
@@ -101,6 +111,7 @@ try {
           });
           await edit(second, '<h1>Не потерять при ошибке</h1>', editor);
           await second.waitForFunction(() => document.querySelector('#draft-status').textContent === 'Не сохранено');
+          assert.match(await second.locator('#activity-summary').innerText(), /Черновик не сохранён/);
           assert.deepEqual(await snapshot(second), stable);
           assert.equal(await second.locator('#code').inputValue(), '<h1>Не потерять при ошибке</h1>');
           assert(await second.locator('#save').isEnabled());
@@ -119,12 +130,21 @@ try {
           assert(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await second.setViewportSize({ width: 320, height: 720 });
           await second.locator('#save').click();
+          await second.locator('#filename').waitFor();
+          assert.equal(await second.inputValue('#filename'), 'large.html');
+          await second.locator('#filename').fill('Моя копия');
           const downloading = second.waitForEvent('download');
           await second.locator('#confirm-save').click();
           const download = await downloading;
+          assert.equal(download.suggestedFilename(), 'Моя копия.html');
           assert.equal(await readFile(await download.path(), 'utf8'), large + '!');
+          await saved(second);
           await second.reload(); await second.waitForFunction(() => !document.querySelector('#code').disabled);
           assert.equal(await second.locator('#code').inputValue(), large + '!');
+          await second.locator('#save').click();
+          await second.locator('#filename').waitFor();
+          assert.equal(await second.inputValue('#filename'), 'Моя копия.html');
+          await second.locator('#cancel-save').click();
           console.log(`${name} ${new URL(url).protocol} ${editor}: atomic draft/history, concurrent tabs, explicit recovery, background flush and failed write passed.`);
           console.log(`${name} ${editor}: 1 MiB HTML import, last-line typing, rotation, exact export and reload passed.`);
         } finally { await context.close(); }

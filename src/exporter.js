@@ -1,7 +1,7 @@
 function htmlFilename(value) {
   const name = value.trim().replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_').replace(/[. ]+$/g, '');
   if (!name) return 'game.html';
-  return /\.html$/i.test(name) ? name : name + '.html';
+  return /\.html?$/i.test(name) ? name : name + '.html';
 }
 
 function downloadHtml(code, filename) {
@@ -64,7 +64,7 @@ async function prepareGameFiles(code, filename) {
 }
 
 function downloadGameFile(file) {
-  const type = /\.html$/i.test(file.name) ? 'text/html;charset=utf-8' : 'text/javascript;charset=utf-8';
+  const type = /\.html?$/i.test(file.name) ? 'text/html;charset=utf-8' : 'text/javascript;charset=utf-8';
   downloadBlob(new Blob([file.content], { type }), file.name);
 }
 

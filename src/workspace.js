@@ -115,6 +115,7 @@ function updateWorkspaceUI() {
 function updateActivitySummary() {
   const parts = [];
   if (draftConflict) parts.push('Черновик изменён в другой вкладке');
+  if (!draftWarning.hidden) parts.push(draftWarning.textContent);
   const diagnostics = diagnosticCounts();
   if (diagnostics.errors) parts.push(`Ошибка игры (${formatUIInteger(diagnostics.errors)})`);
   else if (!runtimeError.hidden && !runtimeError.classList.contains('is-warning')) parts.push(`Ошибка игры${runtimeErrorCount > 1 ? ` (${formatUIInteger(runtimeErrorCount)})` : ''}`);
@@ -127,7 +128,7 @@ function updateActivitySummary() {
   const message = parts.join(' · ');
   activityToggle.hidden = !message;
   activitySummary.textContent = message;
-  activityToggle.classList.toggle('has-error', draftConflict || diagnostics.errors > 0 || (!status.hidden && status.classList.contains('error')));
+  activityToggle.classList.toggle('has-error', draftConflict || !draftWarning.hidden || diagnostics.errors > 0 || (!status.hidden && status.classList.contains('error')));
   activityToggle.setAttribute('aria-label', message ? `${message}. Открыть сообщения` : 'Открыть сообщения');
 }
 
@@ -146,7 +147,7 @@ function initWorkspaceUI() {
   document.querySelector('#activity-close').addEventListener('click', () => closeWorkspacePanel());
   document.querySelector('#save-close').addEventListener('click', () => closeWorkspacePanel());
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || clearDialog.open || replaceDialog.open) return;
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     if (currentPanel() === examplesDialog && !libraryDemo.hidden) closeLibraryDemo(true);
     else if (workspacePanels.length) closeWorkspacePanel();
     else if (previewExpanded) setPreviewExpanded(false);

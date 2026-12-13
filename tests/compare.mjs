@@ -19,6 +19,9 @@ function check(before, after) {
 }
 
 assert.deepEqual(check('abc', 'abc'), [{ type: 'same', text: 'abc' }]);
+assert.deepEqual(check('😀', '😁'), [{ type: 'removed', text: '😀' }, { type: 'added', text: '😁' }]);
+assert.deepEqual(check('!a?', '!' + '.'.repeat(802) + '?').map(part => part.type),
+  ['same', 'removed', 'added', 'same'], 'Large replacements retain their common prefix and suffix');
 assert.deepEqual(check('', '<h1>новая</h1>'), [{ type: 'added', text: '<h1>новая</h1>' }]);
 const parts = check('<h1>Старая</h1>\n<p>Игра</p>', '<h1>Новая</h1>\n<p>Игра!</p>');
 assert(parts.some(part => part.type === 'removed' && part.text.includes('Старая')));

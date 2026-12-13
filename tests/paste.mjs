@@ -55,11 +55,12 @@ async function createApp(clipboard) {
     loadMediaCache: async () => {},
     loadPromptMediaState() {}, bindPromptMedia: code => code, promptMediaNotice() {},
     gameStorageSnapshot: () => [],
+    gameStorageScope: 'workspace', selectGameStorage() {},
     registerGameStorageFrame: () => {},
     handleGameStorageMessage: () => false,
     examples: [],
     readDraftSnapshot: async () => [null, null, null],
-    writeDraftSnapshot: async (_, history) => history
+    writeDraftSnapshot: async (_, context, history) => history
   };
   runInNewContext(source, sandbox);
   await new Promise(resolve => setImmediate(resolve));

@@ -115,16 +115,63 @@ try {
       assert.equal(await entries.count(), 4);
       await page.locator('#history-close').click();
 
+      await history.click();
+      await page.locator('#checkpoint-create').click();
+      await page.locator('#checkpoint-name').fill('   ');
+      await page.locator('#checkpoint-confirm').click();
+      assert(await page.locator('#checkpoint-dialog').isVisible());
+      await page.locator('#checkpoint-name').fill('До правок');
+      await page.locator('#checkpoint-name').press('Enter');
+      const pin = page.locator('.checkpoint-row');
+      await pin.waitFor();
+      assert.equal(await entries.count(), 4);
+      assert(await pin.getByRole('button', { name: 'Вернуть версию' }).isDisabled());
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert(await pin.evaluate(row => {
+        const actions = row.querySelector('.history-entry-actions').getBoundingClientRect();
+        return actions.right >= row.getBoundingClientRect().right - 16;
+      }), 'Checkpoint actions stay on the right on phones');
+      await page.setViewportSize({ width: 320, height: 568 });
+      await pin.locator('.checkpoint-name').click();
+      const label = 'Вариант <b>один</b> ' + 'Д'.repeat(60);
+      await page.locator('#checkpoint-name').fill(label);
+      await page.locator('#checkpoint-confirm').click();
+      await pin.getByText(label, { exact: true }).waitFor();
+      assert.equal(await pin.locator('b').count(), 0);
+      assert(await page.locator('#history-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      await page.locator('#history-close').click();
+
       for (let i = 0; i < 22; i++) {
         await page.evaluate(value => { window.__pasteCode = value; }, `Номер ${i}`);
         await page.locator('#paste').click();
         await page.locator('#replace-dialog button[value="replace"]').click();
       }
+      await saved();
+      await page.reload();
+      await page.waitForFunction(() => !document.querySelector('#code').disabled);
       await history.click();
       assert.equal(await entries.count(), 20);
+      assert.equal(await pin.locator('.checkpoint-name').textContent(), label);
+      await pin.getByRole('button', { name: 'Сравнить эту версию с текущей' }).click();
+      assert((await page.locator('#comparison-source').textContent()).includes(label));
+      await compare.click();
+      await history.click();
       await entries.first().getByRole('button', { name: 'Удалить версию' }).click();
       assert.equal(await entries.count(), 19);
       assert(await page.locator('#history-view').isVisible());
+      await pin.getByRole('button', { name: 'Вернуть версию' }).click();
+      await page.locator('#replace-dialog button[value="replace"]').click();
+      await page.waitForFunction(() => document.querySelector('#code').value === 'A новая игра');
+      await history.click();
+      assert.equal(await entries.count(), 20);
+      await pin.getByRole('button', { name: 'Удалить контрольную версию' }).click();
+      await page.keyboard.press('Escape');
+      await page.locator('#checkpoint-dialog').waitFor({ state: 'hidden' });
+      assert(await pin.isVisible());
+      await pin.getByRole('button', { name: 'Удалить контрольную версию' }).click();
+      await page.locator('#checkpoint-confirm').click();
+      await pin.waitFor({ state: 'detached' });
+      assert.equal(await code.inputValue(), 'A новая игра');
       await page.locator('#history-close').click();
       console.log(`${engine} ${new URL(url).protocol} history passed.`);
     } finally {

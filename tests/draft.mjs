@@ -99,6 +99,14 @@ try {
       await blockedPage.goto(url);
       await blockedPage.locator('#activity-summary').getByText('Автосохранение недоступно.', { exact: false }).waitFor();
       await blockedPage.locator('#code').fill('<h1>Без хранилища</h1>');
+      assert(await blockedPage.locator('#activity-toggle').isVisible());
+      assert.match(await blockedPage.locator('#activity-summary').innerText(), /Автосохранение недоступно/);
+      await blockedPage.locator('#run').click();
+      await blockedPage.locator('#preview iframe').waitFor();
+      await blockedPage.locator('#run').click();
+      await blockedPage.locator('#activity-toggle').click();
+      assert.match(await blockedPage.locator('#draft-warning').innerText(), /Сохраните код HTML-файлом/);
+      await blockedPage.locator('#activity-close').click();
       assert(await blockedPage.locator('#save').isEnabled());
       await blockedPage.locator('#expert-toggle').click();
       await blockedPage.locator('#expert-tools').waitFor({ state: 'visible' });
@@ -107,6 +115,41 @@ try {
       assert(await blockedPage.locator('#import').isEnabled());
     } finally {
       await blockedContext.close();
+    }
+
+    // CodeMirror must handle the real clipboard payload when scripted reading
+    // fails. Replacing the whole selection must archive exactly one snapshot.
+    const manual = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    try {
+      await manual.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: { readText: async () => { throw new Error('denied'); } }
+      }));
+      await manual.goto(url);
+      await manual.waitForFunction(() => !document.querySelector('#code').disabled);
+      const content = manual.locator('#alternative-editor .cm-content');
+      await content.fill('Исходник');
+      const paste = async value => {
+        await manual.locator('#paste').click();
+        await manual.locator('#activity-summary').getByText(/Буфер недоступен/).waitFor();
+        await content.evaluate((el, text) => {
+          const transfer = new DataTransfer();
+          transfer.setData('text/plain', text);
+          el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+        }, value);
+      };
+      await paste('  ');
+      assert.equal(await manual.inputValue('#code'), 'Исходник');
+      await paste('Замена');
+      assert.equal(await manual.inputValue('#code'), 'Замена');
+      await manual.locator('#expert-toggle').click();
+      await manual.locator('#history-open').click();
+      assert.equal(await manual.locator('.history-entry').count(), 1);
+      await manual.getByRole('button', { name: 'Вернуть версию' }).click();
+      await manual.locator('#replace-dialog button[value="replace"]').click();
+      await manual.waitForFunction(() => document.querySelector('#code').value === 'Исходник');
+      console.log(`${engine} ${new URL(url).protocol} CodeMirror manual paste and persistent draft warning passed.`);
+    } finally {
+      await manual.close();
     }
   }
 } finally {

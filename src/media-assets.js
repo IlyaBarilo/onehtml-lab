@@ -253,7 +253,7 @@ function releaseMediaPreviews() {
 }
 
 function mediaUsage(id) {
-  const codes = [codeField.value, ...historyState.entries.map(entry => entry.code)];
+  const codes = [codeField.value, ...historyState.entries.map(entry => entry.code), ...historyState.checkpoints.map(entry => entry.code)];
   return codes.reduce((count,code) => count + Number(scanMedia(code).links.some(link => link.id === id)),0);
 }
 
